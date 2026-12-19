@@ -1,5 +1,5 @@
 function selectDefault(menu){
-  if(approved||!menu.defaultModel||(!menu.compatible&&prefs.model))return;
+  if(!menu.defaultModel||(!menu.compatible&&prefs.model))return;
   prefs.model=menu.defaultModel;
   prefs.effort='';
 }

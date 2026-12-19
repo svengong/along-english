@@ -39,12 +39,8 @@ assert(process.env.ALONG_TEST_URL,'Run .venv/bin/python checks/browser_tests.py 
     },teacher);
     const click=id=>p.click('#'+id);
     await click('next');
-    const phonetic=await p.locator('#sharePhones').count();
-    if(phonetic){
-      assert(!await p.isChecked('#sharePhones'));
-      await click('sharePhones');
-    }
-    await click('agree');
+    assert(!await p.isVisible('#dialog'));
+    const phonetic=await p.evaluate(()=>service.phones);
     await p.waitForFunction(()=>speaker.audio?.currentTime>0&&mic.blocked);
     await p.evaluate(()=>{window.leak=inject(echo,true)});
     await p.waitForFunction(()=>!speaker.busy);

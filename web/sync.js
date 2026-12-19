@@ -29,7 +29,6 @@ function remember(key,value,rev){
 function applyShared({key,value,rev},pending=false){
   if(!pending)remember(key,value,rev);
   if(key==='prefs'){
-    if(approved&&prefs.model!==value.model){approved=false;share=false}
     if(!value.save)keepLesson=false;
     Object.assign(prefs,value);
     selectDefault(service);
@@ -39,9 +38,9 @@ function applyShared({key,value,rev},pending=false){
     const s=value.selection;
     sharedSelection={...s};
     if(s.source!==-1&&!getLibrary(s.source)?.topics[s.topic])sharedSelection.source=-1;
-    if(lesson?.turns.length||approved){
+    if(lesson?.turns.length){
       selection=restoreSelection(lesson);
-      if(selection.source<0&&lesson.sourceKey){share=false;$('contextBar').hidden=true;$('cue').hidden=true}
+      if(selection.source<0&&lesson.sourceKey){$('contextBar').hidden=true;$('cue').hidden=true}
     }else{
       selection={...sharedSelection};
       if(lesson&&!modal.open)selectLesson();
@@ -82,7 +81,7 @@ function acceptUpdate(row){
     notice('其他设备已更新知识库。已保留共享版本，并合并本端不同的资料。');
   }else if(row.key==='prefs'){
     for(const k of Object.keys(prefs)){
-      if(local.original?.[k]===row.value[k])prefs[k]=local.value[k];
+      if(Object.hasOwn(local.value,k)&&local.original?.[k]===row.value[k])prefs[k]=local.value[k];
     }
     if(JSON.stringify(prefs)!==JSON.stringify(row.value))storePrefs();
     notice('已合并两端设置。同时修改的选项沿用 Mac 的版本。');

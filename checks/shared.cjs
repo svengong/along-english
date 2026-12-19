@@ -32,13 +32,13 @@ assert(process.env.ALONG_TEST_URL,'Run .venv/bin/python checks/browser_tests.py 
   await desktop.fill('#markdown','# Design\n\n## Schema\nReview the design.');
   await desktop.click('#save');await desktop.click('#apply');await desktop.click('#speed');
   await desktop.click('#keyboard');await desktop.fill('#input','I need your advice.');await desktop.click('#send');
-  await desktop.click('#share');await desktop.click('#agree');
+  assert(!await desktop.isVisible('#dialog'));
   await desktop.click('#lesson [data-fav]');await synced(desktop);
   await mobile.waitForFunction(()=>archive[0]?.turns[0].saved&&sources.length===2&&prefs.speed===.8);
-  assert.deepEqual(await mobile.evaluate(()=>[selection.source,prefs.save,approved,share,recordings.size]),[2,true,false,false,0]);
+  assert.deepEqual(await mobile.evaluate(()=>[selection.source,prefs.save,prefs.share,prefs.sharePhones,recordings.size]),[2,true,true,true,0]);
   await mobile.click('#history');await mobile.click('[data-resume="0"]');
   await mobile.click('#keyboard');await mobile.fill('#input','Second device');await mobile.click('#send');
-  assert(!await mobile.isChecked('#share'));await mobile.click('#agree');
+  assert(!await mobile.isVisible('#dialog'));
   await mobile.waitForFunction(()=>lesson.turns[1]?.heard);await synced(mobile);
   await desktop.waitForFunction(()=>archive[0]?.turns.length===2);
   await desktop.fill('#input','First device');await desktop.click('#send');
@@ -64,17 +64,36 @@ assert(process.env.ALONG_TEST_URL,'Run .venv/bin/python checks/browser_tests.py 
     assert.deepEqual(await page.evaluate(()=>[sources.map(f=>f.lib.name),prefs.speed,prefs.zh]),[['Design'],1.2,false]);
   }
   console.log('PASS: offline edits retry, distinct preferences merge, deleted source stays deleted');
+  await desktop.click('#options');
+  const switches=['#share','#sharePhones','#saveHistory'];
+  for(const id of switches){
+    assert(await desktop.isChecked(id));
+    await desktop.uncheck(id);
+  }
+  await desktop.click('#savePrefs');await synced(desktop);
+  await mobile.reload();await mobile.waitForFunction(()=>syncReady);
+  await mobile.click('#options');
+  for(const id of switches)assert(!await mobile.isChecked(id));
+  await mobile.click('#dismiss');
   await desktop.evaluate(()=>selectLesson());
   await desktop.click('#keyboard');await desktop.fill('#input','Private practice');await desktop.click('#send');
-  await desktop.uncheck('#keep');await desktop.click('#agree');
   await desktop.waitForFunction(()=>lesson.turns[0]?.heard);await synced(desktop);
-  await mobile.waitForFunction(()=>!prefs.save);
+  await mobile.waitForFunction(()=>!prefs.save&&!prefs.share&&!prefs.sharePhones);
+  await desktop.route('**/api/asr*',r=>r.fulfill({json:{text:'Private speech',phones:'test'}}));
+  const voice=desktop.waitForRequest(r=>r.url().includes('/api/asr'));
+  const prompt=desktop.waitForRequest('**/api/ask');
+  await desktop.evaluate(()=>onAudio(new Int16Array(16000)));
+  assert.equal(new URL((await voice).url()).search,'');
+  const request=(await prompt).postDataJSON();
+  assert(!request.phones&&!request.sharePhones&&!request.context&&!request.share);
+  await desktop.waitForFunction(()=>lesson.turns[1]?.heard);
+  console.log('PASS: practice switches are on by default, synced across devices and respected when disabled');
   await mobile.evaluate(()=>{prefs.save=true;storePrefs()});await synced(mobile);
   await desktop.waitForFunction(()=>prefs.save);
   await desktop.click('#end');await synced(desktop);
   assert.equal(await desktop.evaluate(()=>archive.length),1);
   console.log('PASS: a shared preference cannot retroactively publish an unsaved lesson');
   assert.deepEqual(errors,[]);
-  console.log('PASS: legacy import, LAN profiles share library, selection, settings, favorite, history, fork and delete. No inherited consent.');
+  console.log('PASS: legacy import, LAN profiles share library, selection, settings, favorite, history, fork and delete. No practice dialog.');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

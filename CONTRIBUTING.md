@@ -10,7 +10,7 @@
 | `app/asr_models.py`、`app/phones.py` | 语音资源校验下载、可选声学音素提取 |
 | `app/teacher.py`、`app/compatible.py` | ACP 与 Chat Completions 两种后端 |
 | `app/project.py`、`app/scenes.py` | 只读工程快照、检索、网页预览、场景格式 |
-| `web/app.js`、`web/audio.js`、`web/recorder.js` | 对话、授权、播放与收音 |
+| `web/app.js`、`web/audio.js`、`web/recorder.js` | 对话、练习设置、播放与收音 |
 | `web/context.js`、`web/settings.js`、`web/sync.js` | 知识库、设置和多端同步 |
 
 ## 验证

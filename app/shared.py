@@ -6,6 +6,7 @@ import re
 import sqlite3
 
 ID = re.compile(r'[a-zA-Z0-9_-]{8,80}')
+PRACTICE_FLAGS = ('share', 'sharePhones')
 
 
 def require(ok):
@@ -29,6 +30,8 @@ def validate(key, value):
         require(isinstance(value, dict))
         for field in ['zh','auto','headphones','save']:
             require(isinstance(value[field], bool))
+        for field in PRACTICE_FLAGS:
+            require(isinstance(value.get(field, True), bool))
         for field in ['voice','model','effort']:
             string(value[field])
             require(len(value[field]) <= 1024)
@@ -36,7 +39,7 @@ def validate(key, value):
             require(type(value[field]) is int and value[field] in range(3))
         require(value['delay'] in (600,900,1500,2200) and type(value['speed']) in (int,float)
                 and value['speed'] in (0.8,1,1.2))
-        require(set(value) == {'mode','level','speed','zh','delay','save','auto','headphones','voice','model','effort'})
+        require(set(value).difference(PRACTICE_FLAGS) == {'mode','level','speed','zh','delay','save','auto','headphones','voice','model','effort'})
         return
     if key == 'context':
         selection(value['selection'])
@@ -76,7 +79,6 @@ def sync(path: Path, data):
         string(key)
         require(type(base) is int and base >= 0)
         validate(key, value)
-        payload = json.dumps(value, separators=(',',':'), ensure_ascii=False, allow_nan=False)
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     with closing(sqlite3.connect(path)) as db, db:
         db.execute('CREATE TABLE IF NOT EXISTS docs (rev INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, payload TEXT)')
@@ -86,6 +88,13 @@ def sync(path: Path, data):
         if change:
             row = db.execute('SELECT rev,payload FROM docs WHERE name=?',(key,)).fetchone()
             rev = row[0] if row else 0
+            if key == 'prefs':
+                # An older tab can still change speed without resetting the new switches.
+                previous = json.loads(row[1]) if row else {}
+                value = value.copy()
+                for flag in PRACTICE_FLAGS:
+                    value.setdefault(flag, previous.get(flag, True))
+            payload = json.dumps(value, separators=(',',':'), ensure_ascii=False, allow_nan=False)
             if row and row[1] == payload:
                 ack = rev  # retry after a lost acknowledgement
             elif rev != base:

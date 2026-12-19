@@ -34,7 +34,7 @@ assert(local,'Run .venv/bin/python checks/browser_tests.py https');
     await p.route('**/api/ask',r=>{
       asks++;return r.fulfill({json:{say:[['Thank you.','谢谢。']],tip:null}});
     });
-    await p.route('**/api/asr',r=>r.fulfill({json:{text:'Hello.'}}));
+    await p.route('**/api/asr*',r=>r.fulfill({json:{text:'Hello.'}}));
     await p.goto(state.phone);
     await p.click('#next');await p.waitForSelector('.openVoice');
     assert.equal(await p.getAttribute('.openVoice','href'),url);
@@ -54,7 +54,7 @@ assert(local,'Run .venv/bin/python checks/browser_tests.py https');
       };
       prefs.voice='server';prefs.delay=600;
     });
-    await p.click('#next');await p.click('#agree');
+    await p.click('#next');assert(!await p.isVisible('#dialog'));
     const ready=n=>p.waitForFunction(k=>mic.on&&mic.node&&!mic.blocked&&!speaker.busy&&lesson.turns[k]?.heard,n);
     await ready(0);
     for(const n of [1,2]){await p.evaluate(()=>inject());await ready(n)}

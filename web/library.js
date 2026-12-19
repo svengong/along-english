@@ -5,7 +5,7 @@ function read(key,fallback){
 function write(key,data){
   try{localStorage.setItem(key,JSON.stringify(data));return true}catch{return false}
 }
-const prefs={mode:1,level:1,speed:1,zh:true,delay:900,save:false,auto:true,headphones:false,voice:'',
+const prefs={mode:1,level:1,speed:1,zh:true,delay:900,save:true,share:true,sharePhones:true,auto:true,headphones:false,voice:'',
   model:'',effort:''};
 const archive=[];
 function storePrefs(){saveShared('prefs',prefs)}
@@ -51,7 +51,7 @@ function tokens(str){
   }
   return new Set(t.filter(x=>!['the','what','how','that','this','are','you','can','is','it','to','of','in','的','这个','那个','什么','怎么'].includes(x)));
 }
-// The disclosure dialog and retrieval use the exact same chapter boundaries.
+// The settings preview and retrieval use the exact same chapter boundaries.
 function passages(s){
   const m=material(s);if(!m)return [];
   let rows=[];
@@ -70,7 +70,7 @@ function passages(s){
   return rows;
 }
 function references(s,query){
-  if(!share||s.source<0)return '';
+  if(!prefs.share||s.source<0)return '';
   const m=material(s);if(!m)return '';
   const terms=tokens(query),rows=passages(s);
   const keys=tokens(m.lib.name+' '+m.part.name);

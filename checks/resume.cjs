@@ -15,12 +15,12 @@ assert(process.env.ALONG_TEST_URL,'Run .venv/bin/python checks/browser_tests.py 
     if(req.text==='pending'&&asks.at(-2)?.text!=='pending')await new Promise(resolve=>hold=resolve);
     await r.fulfill({json:{say:[['Tell me about the last time you went to the coffee shop.','说说上次去咖啡店的经历。'],['What did you order this time?','你点了什么？']],tip:['表达','I ordered coffee.','我点了咖啡。','示例提示。']}}).catch(()=>{});
   });
-  await p.route('**/api/asr',r=>transcript==='error'?r.fulfill({status:503,json:{error:'转写失败'}}):r.fulfill({json:{text:transcript}}));
+  await p.route('**/api/asr*',r=>transcript==='error'?r.fulfill({status:503,json:{error:'转写失败'}}):r.fulfill({json:{text:transcript}}));
   await p.goto(process.env.ALONG_TEST_URL);
   await p.waitForFunction(()=>syncReady&&service.token);
   const speak=async text=>{transcript=text;await p.evaluate(()=>onAudio(new Int16Array(4096)))};
   const playing=()=>p.waitForFunction(()=>speaker.audio?.currentTime>0&&!speaker.paused);
-  await p.evaluate(()=>{prefs.voice='server';prefs.save=false;approved=true;ask('My trip')});
+  await p.evaluate(()=>{prefs.voice='server';prefs.save=false;ask('My trip')});
   await playing();
   await p.evaluate(()=>{window.wav=speaker.audio;onSpeechStart()});
   assert(await p.evaluate(()=>speaker.paused&&wav.paused&&!lesson.turns[0].cut));

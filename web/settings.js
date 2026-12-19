@@ -37,7 +37,7 @@ function settings(){
     (draft.source>0?'<button id="edit">编辑场景</button>':'')+'</div><p class="roles">我 · '+escaped(p.me)+'　 /　 June · '+escaped(p.role)+'</p>'+
     '<p class="sceneGoal">'+escaped(p.goal)+'</p>'+topics+
     '<div class="preview"><small>示例开场</small><div class="en" lang="en">'+wordHTML(question[0])+'</div><div>'+escaped(question[1])+'</div></div>'+
-    library+'<p class="quiet">'+(m?'开始对话时可选择是否把本话题的资料发给老师。':'也可以添加资料，把自己的项目或日常经历变成独立场景。')+'</p></div>';
+    library+'<p class="quiet">'+(m?(prefs.share?'老师可参考本话题的相关片段。':'老师不会收到新的资料片段。')+'可在「设置 → 练习与数据」中更改。':'也可以添加资料，把自己的项目或日常经历变成独立场景。')+'</p></div>';
   const nav='<nav class="sceneList" aria-label="选择场景"><div class="groupName">内置场景</div>'+list+
     (custom?'<div class="groupName">我的场景</div>'+custom:'')+
     '<div class="groupName">示例资料</div><button id="demo" aria-pressed="'+(draft.source===0)+'">订单平台 · 示例</button></nav>';

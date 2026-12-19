@@ -2,7 +2,7 @@ const $=id=>document.getElementById(id);
 const icon=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>';
 const avatar='<svg class="avatar" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" fill="#f3d399"/><circle cx="24" cy="8" r="7" fill="#473a32"/><path fill="#473a32" d="M5 32Q3 6 20 7t14 25Z"/><path fill="#cc613c" d="M3 41Q6 29 20 29t17 12"/><path fill="#eeb087" d="M17 26v6q4 5 7 0v-7"/><path fill="#ffd2a9" d="M11 17q10-2 13-7l7 9q0 12-10 12T11 17"/><path d="M19 25q3 3 6-1" stroke="#964321" fill="none"/><g fill="none" stroke="#563b27"><circle cx="17" cy="19" r="4"/><circle cx="27" cy="19" r="4"/><path d="M21 19h2"/></g><circle cx="17" cy="19" r="1"/><circle cx="27" cy="19" r="1"/></svg>';
 const feed=$('feed'),modal=$('dialog'),mic=new Microphone(),speaker=new Playback();
-let lesson=null,active=null,replying=null,share=false,approved=false,sharePhones=false,keepLesson=false,
+let lesson=null,active=null,replying=null,keepLesson=false,
     follow=true,practiceTarget=null,failed=null,requestVersion=0,flash='',flashTimer,service={},polling=false;
 const recordings=new Map(),noteNodes=new Map();
 let ownAudio,candidate=null,resumePoint=null;
@@ -62,7 +62,7 @@ function draw(){
     (outbox.size?'待同步 · ':'')+
     (service.asr==='ready'?'Mac 转写':service.asr==='loading'?'语音模型加载中':service.asr_error||'识别不可用')+' · '+
     teacherLabel()+
-    (share?' · 资料已授权':' · 资料不发给老师'));
+    (material(selection)?prefs.share?' · 可参考资料':' · 不附资料':''));
   $('speed').textContent=prefs.speed.toFixed(1)+'×';
   $('translation').setAttribute('aria-pressed',prefs.zh);
   document.body.classList.toggle('nozh',!prefs.zh);
@@ -175,7 +175,7 @@ function clearAudio(){
   speaker.clear();stopMine();recordings.clear();resumePoint=null;
 }
 function selectLesson(existing){
-  stop();close();stash();clearAudio();notice('');failed=null;approved=false;share=false;
+  stop();close();stash();clearAudio();notice('');failed=null;
   const p=sceneProfile(selection),m=material(selection);
   const title=m&&selection.focus?m.part.name:selection.profile?p.topic:'自由交流';
   lesson=existing||{id:nextId(),created:Date.now(),title,selection:{...selection},sourceKey:signature(selection),turns:[]};
@@ -195,26 +195,6 @@ function selectLesson(existing){
   }
   $('rotate').onclick=nextFact;if(facts.length)nextFact();else $('cueText').textContent='';
   $('input').value='';$('typing').hidden=true;follow=true;render();
-}
-function consent(action){
-  if(approved)return action();
-  if(!service.token){checkService().then(()=>consent(action)).catch(()=>notice('请检查与课堂的连接。'));return}
-  if(!prefs.model){
-    if(service.teacher==='loading'){
-      api('models',{}).then(menu=>{Object.assign(service,menu);selectDefault(menu);if(prefs.model)consent(action);else preferences()}).catch(e=>notice(e.message));
-    }else preferences();
-    return;
-  }
-  const m=material(selection);
-  show('开始本次练习','<p class="explain">语音传到运行课堂的 Mac 转写。对话文字和必要历史'+(service.compatible?'':'经 DSH ACP ')+'发送给 '+escaped(modelLabel())+'。'+(location.protocol==='http:'&&!window.isSecureContext?'当前为明文 HTTP，请只在可信网络中使用。':'')+'练习结束后清空临时录音。</p>'+
-    (m?'<div class="tip"><strong>'+escaped(m.lib.name+' / '+m.part.name)+'</strong><p>允许后只会发送下列范围内的相关片段及资料名，每轮最多 3400 个字符。</p><details><summary>查看可用片段</summary><div class="scope">'+escaped(passages(selection).map(r=>r.text).join('\n'))+'</div></details><label class="check"><input type="checkbox" id="share">允许本次练习使用这些资料</label></div>':'')+
-    (service.phones?'<label class="check"><input type="checkbox" id="sharePhones">本次附上录音识别的音素，帮助老师辨别近音词（实验性，限 15 秒内）</label>':'')+
-    '<label class="check"><input type="checkbox" id="keep"  '+(prefs.save?'checked':'')+'>在课堂 Mac 保存文字记录和收藏，所有访问者可读写</label>'+
-    '<p class="guide">点击继续即同意发送对话文字。请勿说出密钥或私人信息。</p><button class="primary" id="agree">同意并继续</button>');
-  $('agree').onclick=()=>{
-    sharePhones=!!$('sharePhones')?.checked;share=!!$('share')?.checked;keepLesson=prefs.save=$('keep').checked;storePrefs();approved=true;
-    close();draw();action();
-  };
 }
 function emit(t,start=0){
   const k=lesson.turns.indexOf(t),items=t.say.slice();
@@ -240,12 +220,12 @@ function continueAnswer(){
     resumePoint=null;t.say=say;t.tip=tip;t.cut=false;
     render();emit(t,index);
   }else{
-    // No saved audio/text for this part. Reuse the original turn and the consent gate.
+    // No saved audio/text for this part. Reuse the original turn with the current settings.
     ask(t.you,recordings.get(t.id),true,!!t.heard);
   }
 }
 function ask(text,pcm,replace=false,extend=false,phones=''){
-  if(!approved){consent(()=>ask(text,pcm,replace,extend));return}
+  if(!lesson.turns.length)keepLesson=prefs.save;
   const previous=lesson.turns.at(-1);
   interrupt();
   resumePoint=null;failed=null;
@@ -254,8 +234,8 @@ function ask(text,pcm,replace=false,extend=false,phones=''){
   const past=lesson.turns;
   const context=references(selection,[past.at(-1)?.you||'',text].join(' ').trim());
   const request={id,text:extend?'请接着历史中最后一条被打断的回答继续说，直接从已说的内容往下讲，不重复，不用解释中断。':text,
-    model:prefs.model,effort:prefs.effort,history:recent(past),profile:selection.profile,mode:prefs.mode,level:prefs.level,share,context,focus:selection.focus};
-  if(sharePhones&&phones&&pcm&&!extend)Object.assign(request,{phones,sharePhones:true});
+    model:prefs.model,effort:prefs.effort,history:recent(past),profile:selection.profile,mode:prefs.mode,level:prefs.level,share:!!context,context,focus:selection.focus};
+  if(prefs.sharePhones&&phones&&pcm&&!extend)Object.assign(request,{phones,sharePhones:true});
   const t=extend?previous:{id,you:text,say:[],heard:0};
   const a=active={id,turn:t,ctrl:new AbortController(),since:Date.now()};
   setTimeout(()=>{if(active===a)draw()},3600);
@@ -272,7 +252,17 @@ function ask(text,pcm,replace=false,extend=false,phones=''){
     if(candidate){a.ready=callback;return}
     callback();
   };
-  api('ask',request,false,a.ctrl).then(out=>{
+  async function send(){
+    if(!request.model){
+      const menu=await api('models',{},false,a.ctrl);
+      if(active!==a)return;
+      Object.assign(service,menu);selectDefault(menu);
+      if(!prefs.model)throw Error('请在设置中选择对话模型。');
+      request.model=prefs.model;request.effort=prefs.effort;
+    }
+    return api('ask',request,false,a.ctrl);
+  }
+  send().then(out=>{
     if(active===a&&candidate&&!out.cancelled){
       a.buffered={turn:t,say:t.say.concat(out.say),tip:out.tip,index:t.heard};
     }
@@ -286,7 +276,7 @@ function ask(text,pcm,replace=false,extend=false,phones=''){
   },e=>settle(()=>{
     active=null;
     if(e.status===402){service.teacher='insufficient_balance';mic.stop()}
-    failed={message:e.message,retry:()=>ask(text,pcm,true,extend)};
+    failed={message:e.message,retry:()=>ask(text,pcm,true,extend,phones)};
     render();
   }));
 }
@@ -317,7 +307,7 @@ async function onAudio(pcm){
   const a=onSpeechStart('asr'),practice=practiceTarget;
   let text,phones;
   try{
-    const include=approved&&sharePhones&&practice===null&&pcm.byteLength<=32000*15;
+    const include=prefs.sharePhones&&service.phones&&practice===null&&pcm.byteLength>=8000&&pcm.byteLength<=32000*15;
     ({text,phones}=await api(include?'asr?phones=1':'asr',pcm,false,a.ctrl));
   }catch(e){
     if(candidate!==a)return;
@@ -352,19 +342,17 @@ async function onAudio(pcm){
   if(/^(先别纠错|不要纠错|只聊天)$/.test(cmd)){prefs.mode=0;storePrefs();releaseInput();notice('已切换为只记笔记，不口头纠错。');return}
   ask(text,pcm,false,false,phones);
 }
-function toggleMic(){
+async function toggleMic(){
   if(!canListen()){microphoneHelp();return}
   if(mic.on||mic.starting){if(practiceTarget!==null)interrupt();practiceTarget=null;mic.stop();return}
-  consent(async()=>{
-    const fresh=!lesson.turns.length;
-    await mic.start();
-    if(mic.on&&fresh&&prefs.auto){
-      const epoch=mic.epoch;
-      setTimeout(()=>{
-        if(mic.epoch===epoch&&mic.on&&approved&&!mic.speaking&&!lesson.turns.length&&practiceTarget===null&&!active&&!candidate&&!speaker.busy)ask('');
-      },950);
-    }
-  });
+  const fresh=!lesson.turns.length;
+  await mic.start();
+  if(mic.on&&fresh&&prefs.auto){
+    const epoch=mic.epoch;
+    setTimeout(()=>{
+      if(mic.epoch===epoch&&mic.on&&!mic.speaking&&!lesson.turns.length&&practiceTarget===null&&!active&&!candidate&&!speaker.busy)ask('');
+    },950);
+  }
 }
 function replay(k){
   interrupt();
@@ -408,7 +396,7 @@ function finishPractice(text,pcm){
   $('listenMine').onclick=()=>playOwn(pcm);
 }
 function review(){
-  stop();stash();clearAudio();approved=false;share=false;failed=null;render();
+  stop();stash();clearAudio();failed=null;render();
   const cards=lesson.turns.flatMap((t,i)=>t.heard?[i]:[]);
   const focus=cards.filter(i=>lesson.turns[i].tip||lesson.turns[i].saved);
   show('本次练习回顾','<p class="guide">'+lesson.turns.filter(t=>t.you).length+' 次发言 · '+lesson.turns.filter(t=>t.tip).length+' 条建议 · '+(keepLesson&&prefs.save?'Mac 共享文字':'不保存新记录')+'</p>'+
@@ -441,7 +429,7 @@ function historyPanel(){
         '<button class="delLesson" data-remove="'+i+'" aria-label="删除这条记录">删除</button></article>');
     });
     $('historyCount').textContent=visible.length+' 条 · 课堂 Mac 共享';
-    $('results').innerHTML=rows.join('')||'<div class="blankState">'+icon('book')+'<strong>'+(archive.length?'没有匹配的记录':'还没有练习记录')+'</strong><p>'+(archive.length?'换个关键词或取消收藏筛选。':prefs.save?'完成一次练习后，就能在这里继续。':'在记录设置中打开「保存文字与收藏」，下次可接着练。')+'</p></div>';
+    $('results').innerHTML=rows.join('')||'<div class="blankState">'+icon('book')+'<strong>'+(archive.length?'没有匹配的记录':'还没有练习记录')+'</strong><p>'+(archive.length?'换个关键词或取消收藏筛选。':prefs.save?'完成一次练习后，就能在这里继续。':'在「设置 → 练习与数据」打开「保存文字与收藏」，下次可接着练。')+'</p></div>';
     $('exportNotes').disabled=!visible.length&&!lesson.turns.length;
     $('exportNotes').textContent=visible.length?'导出 '+visible.length+' 条记录':'导出当前练习';
   }
@@ -460,7 +448,7 @@ function historyPanel(){
   };
 }
 function preferences(){
-  const pending=failed;
+  const pending=failed,m=material(selection);
   const select=(id,label,values)=>'<label class="field">'+label+'<select id="pref-'+id+'">'+values.map(([key,text])=>'<option value="'+escaped(key)+'" '+(String(prefs[id])===String(key)?'selected':'')+'>'+escaped(text)+'</option>').join('')+'</select></label>';
   const toggle=(id,title,help,on)=>'<label class="switchRow"><span>'+title+'<small>'+help+'</small></span><input type="checkbox" role="switch" id="'+id+'" '+(on?'checked':'')+'></label>';
   show('设置','<div class="paneScroll"><section class="block"><div class="blockTitle">对话模型<button id="refreshModels">'+icon('back')+'刷新列表</button></div>'+
@@ -474,8 +462,13 @@ function preferences(){
     '</div></section><section class="block toggles">'+
     toggle('auto','自动接话','停止说话后自动提交，关闭后需手动发送。',prefs.auto)+
     toggle('headphones','耳机模式','允许说话打断老师。使用外放时请关闭，避免回声。',prefs.headphones)+
-    toggle('saveHistory','保存文字与收藏','共享到课堂 Mac，不保存原始录音。',prefs.save)+
-    (share?'<button class="link" id="revoke">撤销资料授权并开始新练习</button>':'')+'</section></div>'+
+    '</section><section class="block"><div class="blockTitle">练习与数据</div>'+
+    toggle('share','让老师参考知识库','按话题附上相关片段和资料名，每轮最多 3400 字符。',prefs.share)+
+    (m?'<details class="quiet"><summary>查看当前范围 · '+escaped(m.lib.name+' / '+m.part.name)+'</summary><div class="scope">'+escaped(passages(selection).map(r=>r.text).join('\n'))+'</div></details>':'')+
+    toggle('sharePhones','音素辅助理解',service.phones?'为 15 秒以内的发言附上音素，帮助辨别近音词。实验功能，不评分。':'当前 Mac 未启用音素模型，暂时只发送文字。',prefs.sharePhones)+
+    toggle('saveHistory','保存文字与收藏','保存到课堂 Mac，所有设备可查看和续练。关闭后保留已有记录。',prefs.save)+
+    '</section><p class="quiet">录音仅在课堂 Mac 转写，不保存原声。对话文字、必要历史和开启的辅助内容会发给所选模型。请勿输入敏感信息。'+
+    (location.protocol==='http:'&&!window.isSecureContext?'当前为明文 HTTP，请只在可信网络中使用。':'')+'</p></div>'+
     '<div class="paneFoot"><button data-dismiss>取消</button><button class="primary" id="savePrefs">保存设置</button></div>');
   modal.className='panel preferencesPanel';
   const info=document.createElement('p');
@@ -487,7 +480,6 @@ function preferences(){
   }
   panel.querySelector('.paneScroll').append(info);
   modelMenu();
-  if($('revoke'))$('revoke').onclick=()=>selectLesson();
   $('auto').onchange=()=>{
     const manual=!$('auto').checked;
     $('headphones').disabled=manual;$('pref-delay').disabled=manual;
@@ -497,10 +489,11 @@ function preferences(){
   $('savePrefs').onclick=()=>{
     for(const k of ['level','mode','delay'])prefs[k]=+$('pref-'+k).value;
     if($('pref-model').value){
-      if(prefs.model!==$('pref-model').value){approved=false;share=false}
       prefs.model=$('pref-model').value;prefs.effort=$('pref-effort').value;
     }
-    prefs.voice=$('pref-voice').value;prefs.auto=$('auto').checked;keepLesson=prefs.save=$('saveHistory').checked;
+    prefs.voice=$('pref-voice').value;prefs.auto=$('auto').checked;
+    prefs.share=$('share').checked;prefs.sharePhones=$('sharePhones').checked;
+    if(prefs.save!==$('saveHistory').checked)keepLesson=prefs.save=$('saveHistory').checked;
     prefs.headphones=prefs.auto&&$('headphones').checked;
     storePrefs();close();
     if(pending)failed={message:'上轮未完成，可用当前设置重新发送。',retry:pending.retry};
@@ -511,7 +504,7 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('.sentence')||e.target.closest('button');if(!b)return;
   const d=b.dataset;
   if(b.id==='sample'){interrupt();speaker.run([[b.querySelector('.en').textContent]],()=>b)}
-  if(b.id==='lead')consent(()=>ask(''));
+  if(b.id==='lead')ask('');
   if(b.id==='retry')failed?.retry();
   if('dismiss'in d){close();return}
   if('config'in d)preferences();
@@ -533,7 +526,7 @@ document.addEventListener('click',e=>{
     const k=+d.edit;
     show('更正识别内容','<textarea id="amend" maxlength="3000" aria-label="更正内容"></textarea><p class="guide">更新后会重新回答这一句，并移除本轮旧建议。</p><button class="primary" id="resubmit">重新回答</button>');
     modal.classList.add('settings');$('amend').value=lesson.turns[k].you;
-    $('resubmit').onclick=()=>{const text=$('amend').value.trim();if(text){close();consent(()=>ask(text,null,true))}};
+    $('resubmit').onclick=()=>{const text=$('amend').value.trim();if(text){close();ask(text,null,true)}};
   }
   if('resume'in d){
     const l=structuredClone(archive[+d.resume]);
@@ -553,14 +546,14 @@ document.addEventListener('click',e=>{
 });
 function sendText(){
   const text=$('input').value.trim();if(!text)return;
-  consent(()=>{$('input').value='';ask(text)});
+  $('input').value='';ask(text);
 }
 $('send').onclick=sendText;
 $('input').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)sendText()};
 $('keyboard').onclick=()=>{if(practiceTarget!==null)interrupt();mic.stop();practiceTarget=null;$('typing').hidden=false;$('input').focus();draw()};
 $('untyp').onclick=()=>{$('typing').hidden=true};
 $('phone').onclick=phoneDialog;
-$('clip').onclick=()=>consent(()=>chooseClip());
+$('clip').onclick=()=>chooseClip();
 $('next').onclick=toggleMic;
 $('pass').onclick=()=>{
   if(mic.speaking||mic.manual)mic.finish();
@@ -588,7 +581,7 @@ document.addEventListener('keydown',e=>{
     if(speaker.busy||active||candidate)interrupt();else toggleMic();
   }
 });
-window.addEventListener('pagehide',()=>{stop();close();stash();clearAudio();approved=false;share=false;failed=null;if(syncReady&&outbox.size)syncClassroom()});
+window.addEventListener('pagehide',()=>{stop();close();stash();clearAudio();failed=null;if(syncReady&&outbox.size)syncClassroom()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&mic.on){mic.stop();notice('页面已切换，已暂停收音。')}});
 async function poll(){
   if(polling)return;

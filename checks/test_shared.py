@@ -15,6 +15,18 @@ class Shared(unittest.TestCase):
     def write(self, key, base, value):
         return sync(self.db, dict(change=dict(key=key,base=base,value=value)))
 
+    def test_practice_settings_across_versions(self):
+        old = dict(mode=1,level=1,speed=1,zh=True,delay=900,save=False,auto=True,
+                   headphones=False,voice='',model='',effort='')
+        rev = self.write('prefs',0,old)['ack']
+        self.assertEqual(sync(self.db,{})['updates'][0]['value'],dict(old,share=True,sharePhones=True))
+        rev = self.write('prefs',rev,dict(old,share=False,sharePhones=False))['ack']
+        rev = self.write('prefs',rev,dict(old,speed=0.8))['ack']
+        self.assertEqual(sync(self.db,{})['updates'][0]['value'],dict(old,speed=0.8,share=False,sharePhones=False))
+        for invalid in [dict(share=1),dict(sharePhones='false'),dict(extra=True)]:
+            with self.assertRaises(ValueError):
+                self.write('prefs',rev,dict(old,**invalid))
+
     def test_simultaneous_contexts(self):
         def save(name):
             return self.write('context',0,dict(selection=self.selection,files=[dict(name=name,text=name)]))

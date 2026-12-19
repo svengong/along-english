@@ -50,7 +50,7 @@ assert(process.env.ALONG_TEST_URL,'Run .venv/bin/python checks/browser_tests.py 
   await p.click('#savePrefs');await p.reload();
   await p.waitForFunction(()=>service.models?.length);
   await p.click('#options');await p.waitForFunction(()=>!document.getElementById('savePrefs').disabled);assert.equal(await p.inputValue('#pref-effort'),'low');await p.click('#dismiss');
-  await p.click('#keyboard');await p.fill('#input','Coffee, please.');await p.click('#send');await p.click('#agree');
+  await p.click('#keyboard');await p.fill('#input','Coffee, please.');await p.click('#send');assert(!await p.isVisible('#dialog'));
   await p.waitForFunction(()=>speaker.audio?.currentTime>0);
   assert.equal(asks[0].model,defaults);assert.equal(asks[0].effort,'low');
   await p.locator('.speech .word').first().click();
@@ -74,13 +74,12 @@ assert(process.env.ALONG_TEST_URL,'Run .venv/bin/python checks/browser_tests.py 
     await p.waitForSelector('#retry');
     await p.click('#options');await p.waitForFunction(()=>!document.getElementById('savePrefs').disabled);await p.selectOption('#pref-model',other);
     await p.click('#savePrefs');await p.click('#retry');
-    await p.waitForSelector('#agree');assert.equal(asks.length,2);
-    await p.click('#agree');await p.waitForFunction(()=>lesson.turns[1]?.heard);
+    assert(!await p.isVisible('#dialog'));await p.waitForFunction(()=>lesson.turns[1]?.heard);
     assert.equal(asks[2].model,other);
     assert.equal(asks[2].text,asks[1].text);
     assert.equal(asks[2].share,false);
     assert.equal(await p.evaluate(()=>lesson.turns.length),2);
-    console.log('PASS: retry with changed DSH model only after consent');
+    console.log('PASS: retry with changed DSH model without another dialog');
   }
   assert.deepEqual(errors,[]);
   console.log('PASS: DSH menu and effort, word lookup, WAV, pause/resume, mobile, notes',words);
