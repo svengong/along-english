@@ -1,0 +1,43 @@
+#!/bin/zsh
+set -eu
+cd "${0:A:h}"
+umask 077
+export PATH="$PWD/.along/bin:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+if [[ -d "$HOME/.nvm/versions/node" ]]; then
+  nodes=("$HOME"/.nvm/versions/node/*/bin(Nom))
+  if (( ${#nodes} )); then export PATH="$nodes[1]:$PATH"; fi
+fi
+export PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=1 TOKENIZERS_PARALLELISM=false
+PY="${ALONG_PYTHON:-$PWD/.venv/bin/python}"
+case "${1:-help}" in
+  install)
+    if [[ "$(uname -s)/$(uname -m)" != Darwin/arm64 ]]; then
+      echo '当前版本支持 Apple Silicon Mac。' >&2; exit 1
+    fi
+    if ! command -v uv >/dev/null; then
+      echo '安装项目专用 uv 0.14.0 …'
+      mkdir -p .along/bin
+      archive="$(mktemp "$PWD/.along/uv.XXXXXXXX")"
+      trap 'rm -f -- "$archive"' EXIT
+      /usr/bin/curl --retry 3 -fsSL 'https://github.com/astral-sh/uv/releases/download/0.14.0/uv-aarch64-apple-darwin.tar.gz' -o "$archive"
+      echo "9f29a3f22aff771cb5695eb5e3f77e359177e6d09ea0278b0aa3928ec6b63fb1  $archive" | /usr/bin/shasum -a 256 -c -
+      /usr/bin/tar -xzf "$archive" -C .along/bin --strip-components 1 uv-aarch64-apple-darwin/uv
+      rm -f -- "$archive"
+      trap - EXIT
+      rehash
+    fi
+    unset UV_PROJECT_ENVIRONMENT
+    uv sync --frozen --python 3.12
+    .venv/bin/python -B -m app.asr_models
+    exec .venv/bin/python -B -m app.doctor ;;
+  start|https|doctor|models|package)
+    [[ -x "$PY" ]] || { echo '请先运行 ./along install'; exit 1; }
+    case "$1" in
+      https) export ALONG_HTTPS=1; exec "$PY" -B -m app.server ;;
+      start) exec "$PY" -B -m app.server ;;
+      doctor) exec "$PY" -B -m app.doctor ;;
+      models) exec "$PY" -B -m app.asr_models ;;
+      package) exec "$PY" -B -m app.package ;;
+    esac ;;
+  *) echo '用法  ./along install | start | https | doctor | models | package' ;;
+esac

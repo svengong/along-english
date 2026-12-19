@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"><title>Along · 私人口语课</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="panels.css"><link rel="icon" href="cafe.svg"></head>
+<body>
+<svg aria-hidden="true" style="display:none"><defs>
+<symbol id="audio" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></symbol>
+<symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v4m-4 0h8"/></symbol>
+<symbol id="back" viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 1 6M4 4v7h7"/></symbol>
+<symbol id="stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></symbol>
+<symbol id="book" viewBox="0 0 24 24"><path d="M5 4q4-2 7 1 4-3 9-1v15q-5-2-9 1-4-3-9-1V4zM12 5v15"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+<symbol id="heart" viewBox="0 0 24 24"><path d="M12 20 4 12C-2 5 8 1 12 7c4-6 14-2 8 5z"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path d="M7 4v16l13-8z" fill="currentColor"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="M12 4v16M6 14l6 6 6-6"/></symbol>
+<symbol id="note" viewBox="0 0 24 24"><path d="M5 19l1-5L17 3l4 4-11 11zM14 6l4 4M4 22h16"/></symbol>
+</defs></svg>
+<header><div class="top">
+<div class="brand"><svg width="35" height="36" viewBox="0 0 36 36" aria-hidden="true"><path d="M2 17Q4 1 19 2t15 16q-1 15-17 15l-12 2 2-7Q1 24 2 17" fill="#226357"/><path d="M10 17v3m5-8v12m6-15v16m5-11v6" stroke="#fff5d7" stroke-width="3" stroke-linecap="round"/></svg>Along</div>
+<button class="topic" id="context" aria-label="场景与知识库" aria-haspopup="dialog"><span id="library"><svg><use href="#book"/></svg>场景<span>与知识库</span></span><span id="profile"></span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+<div class="tools"><button id="phone" hidden aria-label="手机访问" title="手机访问"><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M11 18h2"/></svg>手机访问</button><button id="history"><svg><use href="#back"/></svg>记录</button><button id="options" aria-label="设置"><svg viewBox="0 0 24 24"><path d="M3 7h5m5 0h8M3 17h10m5 0h3"/><circle cx="10" cy="7" r="2.5"/><circle cx="16" cy="17" r="2.5"/></svg>设置</button></div>
+</div></header>
+<main>
+<section class="conversation">
+<div class="sectionhead"><span class="dot"></span><span id="subject"></span><span id="sessionLabel"></span><span class="count" id="count"></span><div class="tools"><button id="speed" aria-label="切换老师语速">1.0×</button><button id="translation" aria-pressed="true">中译</button><button id="notesBtn" class="mobile" aria-label="随堂笔记"><svg><use href="#book"/></svg></button><button id="end">结束练习</button></div></div>
+<button id="contextBar" hidden></button><div id="cue" hidden><div class="pair"><span id="cueName"></span><button id="rotate">换一条</button></div><div id="cueText"></div></div><div id="feed" role="log" tabindex="0" aria-label="双语对话记录"></div>
+<div class="station">
+<button id="latest" hidden>回到当前句 ↓</button>
+<div id="status" aria-live="polite"></div>
+<div id="partial" hidden></div>
+<div id="answerTools" hidden><button id="continueAnswer" hidden><svg aria-hidden="true"><use href="#play"/></svg>继续回答</button><button id="playpause">暂停播放</button><button id="cut">打断</button></div>
+<div id="controls"><button id="next"></button><button id="clip" title="上传录音" aria-label="上传录音"><svg viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/></svg></button><button id="pass" hidden>说完了</button><button id="keyboard" aria-label="键盘输入" title="键盘输入"><svg viewBox="0 0 24 24"><rect x="1" y="5" width="22" height="14" rx="2"/><path d="M5 9h1m3 0h1m3 0h1m3 0h1M5 12h1m3 0h1m3 0h1m3 0h1M8 15h8"/></svg></button></div>
+<div id="typing" hidden><input id="input" type="text" maxlength="3000" placeholder="输入中文或英文，回车发送" autocomplete="off"><button id="send">发送</button><button id="untyp" aria-label="收起输入"><svg><use href="#close"/></svg></button></div>
+<div class="foot" id="foot"></div>
+</div>
+</section>
+<aside id="side"><div class="sheet"><div class="drawing"><img src="cafe.svg" alt="咖啡杯和随堂笔记本"></div>
+<div id="brief" hidden></div><div class="noteshead"><svg><use href="#book"/></svg>随堂笔记<span id="noteCount"></span><button class="mobile" id="hideNotes" aria-label="关闭笔记"><svg><use href="#close"/></svg></button></div><div id="lesson" tabindex="0" aria-label="本次练习的全部笔记"></div></div></aside>
+</main>
+<dialog id="dialog" aria-labelledby="title"><div class="dlghead"><h2 id="title"></h2><button id="dismiss" aria-label="关闭"><svg><use href="#close"/></svg></button></div><div id="body"></div></dialog>
+<script src="classroom.js"></script>
+</body></html>

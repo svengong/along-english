@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 142" fill="none">
+<defs>
+ <pattern id="lines" width="9" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><path d="M0 0V8" stroke="#c59357" stroke-width="1"/></pattern>
+</defs>
+<path d="M0 0H380V142H0z" fill="#f4e9d3"/>
+<circle cx="277" cy="67" r="48" fill="#f8d787"/>
+<g stroke="#364b42" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+<path d="M-12 119Q93 115 198 120T395 118" />
+<path d="M113 18c-13 14 15 13 3 27m14-37c-11 14 13 17 1 30m13-19c-8 8 9 11 2 20" stroke="#a79679" stroke-width="2.5"/>
+<path d="M60 112c-20 8 22 14 70 12s78-8 65-13c-20-10-110-11-135 1z" fill="#fffaf0"/>
+<path d="M76 113q45 11 100-1" stroke="#a39a82"/>
+<path d="M174 62c44-14 29 32-5 32l-3-9c15 3 38-25 8-14z" fill="#fffaf0"/>
+<path d="M71 56q2 62 46 59h20q39-2 43-59z" fill="#dd6441"/>
+<path d="M78 71q6 29 28 36L88 71z" fill="#f79863" stroke="none"/>
+<path d="M71 55c2-15 105-17 109 0 3 19-110 19-109 0z" fill="#fffaf0"/>
+<path d="M80 58c4-12 85-13 92-1-4 9-87 13-92 1z" fill="#875239"/>
+<path d="M104 57c5-6 16 0 22 3-2-7 16-10 20-6 7 6-16 8-20 8z" fill="#fff1c8" stroke="none"/>
+<path d="M133 81c3-6 12-3 9 3l-11 9-8-9c-4-6 5-10 10-3z" fill="#fff3de" stroke="none"/>
+<path d="M217 101l83-5 35 17-84 7-34-11z" fill="#226254"/>
+<path d="M220 97l78-5 35 14-82 8-31-10z" fill="#fffdf2"/>
+<path d="M216 95l84-7 35 14-83 9z" fill="#397866"/>
+<path d="M230 97l58-5 16 6-57 5z" fill="#f6d583"/>
+<path d="M245 83l56-25 11 2-4 6-63 21-12 1z" fill="#e7864d"/>
+<path d="M100 127h-63m219 3h55m-120-19 20 1m-44 16h22"/>
+<path d="M15 117q21-36 17-83m-4 58 25-31m-26 45L3 78m28-12L9 35"/>
+<g fill="#517866"><path d="M31 79C20 57 27 28 39 20c7 24-2 40-8 59zM24 61C11 55-4 40-5 26c11 2 28 13 29 35zM32 90c2-19 17-37 31-37-5 17-13 28-31 37zM17 95C0 92-12 76-13 62 3 69 15 78 17 95z"/></g>
+<g stroke-width="1.2"><path d="m214 20 2 9 9 3-9 2-3 9-2-9-9-2 9-3zM345 45l2 7 7 2-7 2-2 8-3-8-6-2 7-2z" fill="#fffaf0"/><path d="M244 50l6-9m3 14 9-4M75 39l-7-6"/></g>
+<path d="M340 120l39-42 12 43z" fill="url(#lines)" stroke="none"/>
+</g></svg>
