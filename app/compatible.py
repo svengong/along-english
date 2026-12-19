@@ -7,7 +7,7 @@ import aiohttp
 
 from .project import Reader
 from .scenes import parse_scene, scene_prompt
-from .magpie import Catalog, GatewayError
+from .providers import AcpCatalog, GatewayError
 from .teacher import TeacherError, InsufficientBalance, parse, prompt
 
 
@@ -23,7 +23,7 @@ class CompatibleTeacher:
         url=urlsplit(self.base)
         if not self.model or url.scheme not in ('http','https') or not url.hostname or url.username or url.query or url.fragment:
             raise GatewayError('请在 Mac 配置 ALONG_LLM_URL 和 ALONG_MODEL。')
-        return Catalog({self.model:{'id':self.model,'name':self.model}},{})
+        return AcpCatalog({self.model:{'name':self.model,'group':'兼容接口'}},self.model,{self.model:[]})
 
     async def close(self):
         pass

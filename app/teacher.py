@@ -1,6 +1,7 @@
 """Short, bilingual teacher turns over a single warm DSH stdio process."""
 import asyncio
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -8,7 +9,8 @@ import tempfile
 
 from .project import Reader
 from .scenes import SceneError, parse_scene, scene_prompt
-from .magpie import Catalog, DEFAULT_MODEL, GatewayError
+from .magpie import Catalog, DEFAULT_MODEL
+from .providers import AcpCatalog, GatewayError, backend, options
 
 BASE = Path(__file__).resolve().parent
 PROFILES = [
@@ -32,13 +34,13 @@ class InsufficientBalance(TeacherError):
     status = 402
 
 
-def rpc_error(method, error, provider="Magpie"):
+def rpc_error(method, error, provider="DSH"):
     # DSH wraps upstream failures in -32603. Never expose the raw message.
     message = str(error.get('message', '')) if isinstance(error, dict) else ''
     if method == 'session/prompt':
         if re.search(r'insufficient\s+balance|余额不足|\bHTTP\s+402\b', message, re.I):
             return InsufficientBalance(f'{provider} 余额不足，请补充余额后重试。')
-        if re.search(r'invalid api key|authentication fails?|\bHTTP\s+401\b', message, re.I):
+        if re.search(r'missing[_ ]credential|invalid api key|authentication fails?|\bHTTP\s+401\b', message, re.I):
             return TeacherError(f'{provider} 验证失败，请检查 DSH 的凭据。')
         if re.search(r'rate limit|\bHTTP\s+429\b', message, re.I):
             return TeacherError(f'{provider} 请求过于频繁，请稍后重试。')
@@ -115,15 +117,14 @@ def prompt(data):
 
 
 class Teacher:
-    read_catalog=staticmethod(Catalog.read)
-
-    def __init__(self):
+    def __init__(self, mode=None):
+        self.backend = mode or backend()
         self.proc = None
         self.lock = asyncio.Lock()
         self.counter = 0
         self.catalog = None
         self.running_catalog = None
-        self.provider = 'Magpie'
+        self.provider = 'Magpie' if self.backend=='magpie' else 'DSH ACP'
         self.alive = False
         self.folder = None
 
@@ -139,7 +140,7 @@ class Teacher:
             while True:
                 line = await self.proc.stdout.readline()
                 if not line:
-                    raise TeacherError("DSH 连接已关闭，请检查本机简明预设和 DSH 凭据后重试。")
+                    raise TeacherError("DSH 连接已关闭，请检查 Mac 上的 DSH ACP 配置。")
                 frame = json.loads(line)
                 incoming = frame.get('method')
                 if incoming and 'id' in frame:
@@ -179,7 +180,7 @@ class Teacher:
             self.folder=None
 
     async def start(self, catalog):
-        if self.alive and self.proc.returncode is None and self.running_catalog==catalog:
+        if self.alive and self.proc.returncode is None and (self.backend=='dsh' or self.running_catalog==catalog):
             return
         await self.close()
         self.folder=tempfile.TemporaryDirectory(prefix='along-')
@@ -187,55 +188,134 @@ class Teacher:
         self.cwd=str(root/'classroom')
         Path(self.cwd).mkdir()
         patch=root/'patch.yml'
-        shutil.copyfile(BASE/'preset.mjs',root/'preset.mjs')
-        boot=DEFAULT_MODEL if DEFAULT_MODEL in catalog.entries else next(iter(catalog.entries))
-        config=(BASE/'acp.yml').read_text().replace('MODEL_ID',json.dumps(boot))+catalog.overlay()
+        config=(BASE/'acp.yml').read_text()
+        if self.backend=='magpie':
+            boot=DEFAULT_MODEL if DEFAULT_MODEL in catalog.entries else next(iter(catalog.entries))
+            route=json.dumps(dict(provider='magpie',model=boot))
+            for plugin in ('acp','agent-default-model'):
+                config+=f'- id: {plugin}\n  config: {route}\n'
+            config+=catalog.overlay()
+            home=Path(os.getenv('DSH_HOME',Path.home()/'.dsh'))
+            preset=home/'profiles/web/node_modules/@local/dsh-jianming-agent-preset/package.json'
+            if preset.is_file():
+                shutil.copyfile(BASE/'preset.mjs',root/'preset.mjs')
+                config+='''- id: acp
+  inject: [acpAppStartup, alongJianming]
+- id: agent-preset-registry
+  disabled: false
+  config:
+    default: jianming
+- insert:
+    - id: english-jianming
+      name: ./preset.mjs
+'''
         for plugin,subdir in [('session-persistence-jsonl','sessions'),('storage-json','storage')]:
             config+=f'- id: {plugin}\n  config:\n    root: {json.dumps(str(root/subdir))}\n'
         patch.write_text(config)
         cmd=shutil.which('dsh') or str(Path.home()/'.local/bin/dsh')
-        self.proc=await asyncio.create_subprocess_exec(cmd,'--profile','acp','--patch',str(patch),
-            cwd=self.cwd,stdin=-1,stdout=-1,stderr=asyncio.subprocess.DEVNULL,limit=8_000_000)
+        if not os.access(cmd,os.X_OK):
+            raise TeacherError('未找到 dsh，请在 Mac 安装 DSH ACP，或配置 ALONG_LLM_URL 和 ALONG_MODEL。')
+        try:
+            self.proc=await asyncio.create_subprocess_exec(cmd,'--profile','acp','--patch',str(patch),
+                cwd=self.cwd,stdin=-1,stdout=-1,stderr=asyncio.subprocess.DEVNULL,limit=8_000_000)
+        except OSError as exc:
+            raise TeacherError('无法启动 DSH ACP，请检查 Mac 的 dsh 命令和运行环境。') from exc
         await self.call('initialize',dict(protocolVersion=1,clientCapabilities={}),20)
         self.running_catalog=catalog
         self.alive=True
 
-    async def session(self, model, effort):
+    async def new_session(self):
         session,_=await self.call('session/new',dict(cwd=self.cwd,mcpServers=[]),20)
+        return session
+
+    async def discover(self):
+        if self.backend=='magpie':
+            return await asyncio.to_thread(Catalog.read)
+        await self.start(None)
+        # DSH 0.3 can register pi-ai providers just after the first session is created.
+        # Use a second metadata snapshot only at startup/refresh, never per spoken turn.
+        for _ in range(2):
+            session=await self.new_session()
+            await self.call('session/close',dict(sessionId=session['sessionId']),5)
+        return AcpCatalog.from_session(session)
+
+    async def models(self,refresh=False):
+        async with self.lock:
+            if not self.catalog or refresh or self.backend=='magpie':
+                try:
+                    if refresh and self.backend=='dsh':
+                        await self.close()
+                    self.catalog=await self.discover()
+                except BaseException:
+                    self.catalog=None
+                    await self.close()
+                    raise
+            return self.catalog
+
+    async def levels(self,model):
+        async with self.lock:
+            catalog=self.catalog
+            if not isinstance(catalog,AcpCatalog) or model not in catalog.entries:
+                raise TeacherError('请刷新 DSH 模型列表。')
+            if model not in catalog.efforts:
+                try:
+                    await self.start(catalog)
+                    sid=await self.session(model,'')
+                    await self.call('session/close',dict(sessionId=sid),5)
+                except BaseException:
+                    await self.close()
+                    raise
+            return dict(efforts=catalog.efforts[model],default=catalog.defaults[model])
+
+    async def session(self, model, effort):
+        session=await self.new_session()
         sid=session['sessionId']
-        options={row['id']:row for row in session.get('configOptions',[])}
-        current=options.get('model',{})
-        value=json.dumps(['magpie',model],separators=(',',':'),ensure_ascii=False)
-        self.provider='Magpie · '+model.partition('/')[0]
+        config=options(session)
+        current=config.get('model',{})
+        native=isinstance(self.catalog,AcpCatalog)
+        if native:
+            item=self.catalog.entries[model]
+            value=item['value']
+            self.provider=item['group']
+        else:
+            value=json.dumps(['magpie',model],separators=(',',':'),ensure_ascii=False)
+            self.provider='Magpie · '+model.partition('/')[0]
         if value!=current.get('currentValue'):
             cfg,_=await self.call('session/set_config_option',dict(sessionId=sid,configId='model',value=value))
-            options={row['id']:row for row in cfg.get('configOptions',[])}
-        reasoning=options.get('reasoning_effort',{})
+            config=options(cfg)
+            if native and config.get('model',{}).get('currentValue')!=value:
+                raise TeacherError('DSH 未切换到指定模型，请重新选择。')
+        if native:
+            self.catalog.record(model,config)
+        reasoning=config.get('reasoning_effort',{})
         if effort and effort!=reasoning.get('currentValue'):
             await self.call('session/set_config_option',dict(sessionId=sid,configId='reasoning_effort',value=effort))
         return sid
 
     async def run(self, data=None, *, scene=False, project=None):
-        model=DEFAULT_MODEL
+        model=None
         text=None
         effort=None
         if data is not None:
             text=scene_prompt(data) if scene else prompt(data)
-            model=data.get('model',DEFAULT_MODEL)
+            model=data.get('model')
             effort=data.get('effort','high' if model==DEFAULT_MODEL else '')
-        if not isinstance(model,str) or not 1<=len(model)<=1024 or (
+        if (model is not None and (not isinstance(model,str) or not 1<=len(model)<=1024)) or (
                 effort is not None and (not isinstance(effort,str) or len(effort)>64)):
             raise ValueError('model option')
         async with self.lock:
             try:
                 if self.catalog is None:
                     try:
-                        self.catalog=await asyncio.to_thread(self.read_catalog)
+                        self.catalog=await self.discover()
                     except GatewayError as e:
                         raise TeacherError(str(e)) from e
                 catalog=self.catalog
+                if model is None:
+                    model=catalog.default if isinstance(catalog,AcpCatalog) else DEFAULT_MODEL
                 if data is not None and model not in catalog.entries:
-                    raise TeacherError('所选模型已不在 Magpie 列表，请打开设置重新选择。')
+                    source='DSH ACP' if isinstance(catalog,AcpCatalog) else 'Magpie'
+                    raise TeacherError(f'所选模型已不在 {source} 列表，请打开设置重新选择。')
                 await self.start(catalog)
                 if data is None:
                     return

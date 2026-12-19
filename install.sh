@@ -5,7 +5,7 @@ install_along() (
   set -eu
   setopt pipefail
   umask 077
-  local version=v0.6.0
+  local version=v0.6.1
   local dest="${ALONG_INSTALL_DIR:-$HOME/Applications/Along}"
   if [[ "$(uname -s)/$(uname -m)" != Darwin/arm64 ]]; then
     echo '需要 Apple Silicon Mac 和原生 arm64 终端。' >&2

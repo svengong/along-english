@@ -1,5 +1,4 @@
 """Offline smoke check of application resources. No model prompt or real microphone."""
-from pathlib import Path
 import io
 import shutil
 import wave
@@ -35,11 +34,10 @@ def main():
         teacher.read_catalog()
         print('✓ 已设置兼容模型接口，未调用推理')
     else:
-        preset=Path.home()/'.dsh/profiles/web/node_modules/@local/dsh-jianming-agent-preset'
-        if not shutil.which('dsh') or not preset.is_dir():
-            print('提示：未找到 DSH 简明预设，请配置兼容接口或安装 DSH 及预设。')
+        if not shutil.which('dsh'):
+            print('提示：未找到 dsh。可安装 DSH ACP，或配置 ALONG_LLM_URL 和 ALONG_MODEL。')
         else:
-            print('✓ 已找到 DSH 和简明预设，未调用推理')
+            print('✓ 已找到 DSH，使用 '+('Magpie 模型目录' if teacher.backend=='magpie' else 'ACP 供应商配置')+'，未调用推理')
     print('运行 ./along start 启动课堂。')
 
 

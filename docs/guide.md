@@ -4,7 +4,37 @@
 
 ## 模型接入
 
-**已使用 DSH 的 Mac** 默认使用本机 DSH ACP、已安装的简明预设及 Magpie 的模型清单。需要可用的 dsh 命令、支持 DSH 的 Node 运行时、配置了 Magpie 提供商凭据的 ACP 环境和 Web 预设包 `@local/dsh-jianming-agent-preset`。课堂不修改全局配置。默认选择 `deepseek/deepseek-flash`，可在设置里修改。
+### 使用 DSH 的供应商配置
+
+默认模式仅需要已配置的 DSH ACP。Along 通过 [ACP 会话选项](https://agentclientprotocol.com/protocol/session-config-options) 获取模型和推理档位。模型列表只代表当前 ACP 声明的选项，列出不代表已登录或有可用额度。设置页面不会发送试探性聊天请求。
+
+DSH 有自己的[模型设置页面](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/client/ui-settings-models/README.md)和 [pi-ai 供应商适配器](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/llm/llm-pi-ai/README.md)。Web 与 ACP 可以使用不同 profile。在 Web 里配置后若看不到对应模型，请核对 ACP profile。Along 不复制 Web 的凭据和插件，也不改写 DSH 配置。
+
+例如，以下是 DSH 0.3.0-rc.3 上测试的自定义 OpenAI 兼容路由格式。将服务地址和模型 ID 替换成实际值，在 Mac 上合并到 `$DSH_HOME/profiles/acp/cordis.patch.yml`（默认 `~/.dsh/profiles/acp/cordis.patch.yml`）。已有 `llm-pi-ai` 时只在其 `providers` 下补充新条目，保留原配置。
+
+```yaml
+- id: llm-pi-ai
+  config:
+    providers:
+      local-chat:
+        displayName: Local Chat
+        api: openai-completions
+        baseURL: http://127.0.0.1:8889/v1
+        apiKeyEnv: LOCAL_CHAT_API_KEY
+        models:
+          - id: your-model-id
+            name: Local English Tutor
+            input: [text]
+            contextWindow: 32768
+```
+
+在启动课堂的终端中提供 `LOCAL_CHAT_API_KEY`，或在 DSH 中配置对应的凭据引用。无鉴权的本地服务如果需要客户端提供占位值，可使用 `export LOCAL_CHAT_API_KEY=local`。请勿把真实密钥写入网页或项目。模型支持可调推理时按供应商实际能力设置 `reasoningEfforts`。保存后在 Along「设置」点「刷新列表」，再选择该模型。
+
+### 已有 Magpie 的 Mac
+
+要保留网关动态清单和 Splash 推理档位补充，在安装目录运行 `./along backend magpie`，重启服务。此模式需要 DSH ACP 和本机 Magpie。若已安装简明预设则沿用其 persona，缺少预设也可运行。执行 `./along backend dsh` 后重启，恢复原生 ACP 目录。该选择保存在数据目录中的 `backend` 文件。跨模式后若旧模型不存在，需要在设置中重新选定。已设置的 `ALONG_LLM_URL` 优先级最高，切回 DSH 前请先清除该变量。
+
+### 直接连接模型
 
 **其他 Mac** 可直接使用 OpenAI 兼容的 Chat Completions 接口，无需安装 DSH、简明预设或 Magpie。例如服务在本机 8889 时，用以下命令代替普通启动命令。请替换模型 ID。对话模型和推理服务器另行提供。
 
@@ -80,7 +110,7 @@ export ALONG_MODEL='填写服务提供的完整模型 ID'
 
 | 目标 | 操作 |
 |---|---|
-| 设置课堂模型 | 点顶栏「设置」，选择 Magpie 模型和思考强度，保存后下一轮生效。打开设置或点「刷新列表」可读取本机 Magpie 的最新清单，已移除的模型需要重新选择。切换模型后需要重新确认对话与资料发送范围 |
+| 设置课堂模型 | 点顶栏「设置」，选择供应商分组下的模型和思考强度，保存后下一轮生效。点「刷新列表」可重新加载对应的模型清单，已移除的模型需要重新选择。切换模型后需要重新确认对话与资料发送范围 |
 | 查词 | 鼠标悬停高亮，点击或触屏轻点查音标和释义，自动朗读单词。词卡喇叭可重播，点外部或按 Esc 关闭词卡并恢复老师原本的播放 |
 | 外放连续聊 | 默认启用外放保护。老师播放时暂停识别，结束后约 0.32 秒自动恢复。想提前接话，先点「打断」或在文字输入框外按空格，看到「正在听」即可说话 |
 | 误打断 | 先暂停，听到过短的声音、空转写、单独的「嗯」「呃」「um」等填充音时自动继续。已手动暂停的播放保持暂停。Yes、No、数字等有效短回答正常接话 |
@@ -96,7 +126,7 @@ export ALONG_MODEL='填写服务提供的完整模型 ID'
 
 ## 模型目录
 
-课堂从本机 `http://127.0.0.1:3425/v1/models` 读取可选模型，按网关 ID 分组。选项保存在共享设置中，课堂通过临时 DSH 进程使用所选模型。Magpie 暂时不可用时可以恢复网关后点「刷新列表」，课堂不会自动更换其他供应商。
+仅在选择 Magpie 模式后，课堂从本机 `http://127.0.0.1:3425/v1/models` 读取可选模型，按网关 ID 分组。选项保存在共享设置中，课堂通过临时 DSH 进程使用所选模型。Magpie 暂时不可用时可以恢复网关后点「刷新列表」，课堂不会自动更换其他供应商。
 
 对于 `splash/` 下的模型，课堂还会读取本机 `http://127.0.0.1:8889/v1/models`，按完整 ID 匹配并补齐推理档位和默认值。比如 Qwen4 支持 low、high、xhigh，默认 high。8889 不可用时使用 Magpie 报告的能力。对话仍经 Magpie 转发。
 
@@ -126,7 +156,7 @@ SenseVoice 负责中英文转写。勾选本次音素辅助后，Mac 还会用 [
 
 - 浏览器启用回声消除、降噪、自动增益请求，实际效果取决于设备。外放模式保留麦克风连接，播放期间 AudioWorklet 丢弃输入，麦克风使用指示灯可能保持亮起。恢复后通过课堂地址传给 Mac 转写，临时字幕会修订。每次连续发言约 58 秒自动交棒，适合短轮对话。原声最多保留最近 12 段的内存副本，结束清空。
 - 英文朗读优先用浏览器标记为本地的系统英语音色。也可选择 Mac Samantha，由本机 say 在临时目录合成，读取后清理。浏览器音色变速从下一句开始生效。字幕按句高亮，未做逐词口型同步。
-- 老师通过本机 DSH ACP 和 Magpie 回复，默认使用网关的 `deepseek/deepseek-flash` 和 `high`。开场、接话、答疑和纠错共用简明预设 `jianming` 的 persona 与 June 教学要求，课堂禁用工具。凭据由 DSH 和网关管理。云端模型需要网络与可用额度。应用不会向模型发送音频。对话文本、必要历史以及经勾选的资料片段和音素会发给所选模型，选择云端模型时由相应供应商处理。不要录入公司密钥或无权分享的资料。
+- 老师使用已选模型与 June 教学要求，DSH 课堂禁用工具。Magpie 模式优先选择网关中的 `deepseek/deepseek-flash` 和 `high`。云端模型需要网络与可用额度。应用不会向模型发送音频。对话文本、必要历史以及经勾选的资料片段和音素会发给所选模型，选择云端模型时由相应供应商处理。不要录入公司密钥或无权分享的资料。
 - 每轮复用 DSH 进程，按已展示的内容重建短会话，隔离被打断的剩余输出。保留最近 15 轮和部分早期发言摘录，长会话可能忘记细节。DSH 会话与存储目录指向进程独享的临时目录，正常关闭清理。意外退出、系统日志以及模型供应商的留存不由本应用完全控制。
 - 建议保留原资料并定期导出。删除知识库与删除记录是两个操作。所有连接共享 Mac 转写和模型资源。工程分析使用独立会话，多次工程分析会排队。
 - 发音评测暂未实现。目前不会根据转写猜测发音，也未接入付费评测。

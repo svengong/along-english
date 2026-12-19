@@ -1,5 +1,6 @@
 """One local Magpie model list for the browser and the private ACP profile."""
 from dataclasses import dataclass
+from .providers import GatewayError
 import json
 from urllib.request import build_opener, HTTPRedirectHandler, ProxyHandler
 
@@ -7,10 +8,6 @@ BASE_URL = 'http://127.0.0.1:3425/v1'
 SPLASH_URL = 'http://127.0.0.1:8889/v1'
 DEFAULT_MODEL = 'deepseek/deepseek-flash'
 GROUPS = {'auto': '自动路由', 'deepseek': 'DeepSeek', 'splash': 'Splash', 'workbuddy': 'WorkBuddy'}
-
-
-class GatewayError(Exception):
-    pass
 
 
 class LocalOnly(HTTPRedirectHandler):
@@ -82,7 +79,8 @@ class Catalog:
             groups.setdefault(GROUPS.get(source,source),[]).append([key,item['name']])
             efforts[key]=[[level,level] for level in item.get('reasoningEfforts',{})]
         return {'models':[dict(name=name,items=items) for name,items in groups.items()],
-                'efforts':efforts,'defaults':self.defaults}
+                'efforts':efforts,'defaults':self.defaults,
+                'defaultModel':DEFAULT_MODEL if DEFAULT_MODEL in self.entries else next(iter(self.entries))}
 
     def overlay(self):
         # This only changes the temporary classroom process. DSH owns its credential.

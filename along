@@ -10,6 +10,15 @@ fi
 export PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=1 TOKENIZERS_PARALLELISM=false
 PY="${ALONG_PYTHON:-$PWD/.venv/bin/python}"
 case "${1:-help}" in
+  backend)
+    case "${2:-}" in
+      dsh|magpie)
+        dir="${ALONG_DATA_DIR:-$PWD/.along}"
+        mkdir -p "$dir"
+        printf '%s\n' "$2" > "$dir/backend"
+        echo "已选择 $2，请重启课堂。ALONG_LLM_URL 和 ALONG_BACKEND 优先于本地选择。" ;;
+      *) echo '用法  ./along backend dsh | magpie' >&2; exit 1 ;;
+    esac ;;
   install)
     if [[ "$(uname -s)/$(uname -m)" != Darwin/arm64 ]]; then
       echo '当前版本支持 Apple Silicon Mac。' >&2; exit 1
@@ -39,5 +48,5 @@ case "${1:-help}" in
       models) exec "$PY" -B -m app.asr_models ;;
       package) exec "$PY" -B -m app.package ;;
     esac ;;
-  *) echo '用法  ./along install | start | https | doctor | models | package' ;;
+  *) echo '用法  ./along install | start | https | doctor | models | backend dsh|magpie | package' ;;
 esac

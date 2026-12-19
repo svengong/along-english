@@ -32,7 +32,7 @@ function applyShared({key,value,rev},pending=false){
     if(approved&&prefs.model!==value.model){approved=false;share=false}
     if(!value.save)keepLesson=false;
     Object.assign(prefs,value);
-    if(service.compatible&&service.models.length){prefs.model=service.models[0].items[0][0];prefs.effort=''}
+    selectDefault(service);
   }else if(key==='context'){
     const next=value.files.map(o=>({...o,lib:parseLibrary(o.text,o.name)}));
     sources=next;

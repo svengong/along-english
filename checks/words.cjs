@@ -37,7 +37,7 @@ assert(process.env.ALONG_TEST_URL,'Run .venv/bin/python checks/browser_tests.py 
   await p.click('#options');await p.waitForFunction(()=>!document.getElementById('savePrefs').disabled);
   await shot('settings');
   const defaults=await p.inputValue('#pref-model');
-  assert.equal(await p.inputValue('#pref-effort'),'high');
+  assert.equal(await p.inputValue('#pref-effort'),await p.evaluate(()=>prefs.effort));
   const other=await p.evaluate(()=>Array.from(document.querySelectorAll('#pref-model option'))[1]?.value);
   if(other){
     await p.selectOption('#pref-model',other);

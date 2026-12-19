@@ -10,9 +10,7 @@ async function checkService(){
   const res=await fetch('/api/status',{cache:'no-store',signal:AbortSignal.timeout(4000)});
   if(!res.ok)throw Error('课堂服务断开');
   const updated=await res.json();
-  if(updated.compatible&&!approved&&updated.models.length){
-    prefs.model=updated.models[0].items[0][0];prefs.effort='';
-  }
+  selectDefault(updated);
   service=updated;draw();
 }
 async function api(path,data,blob=false,controller){
@@ -201,8 +199,14 @@ function selectLesson(existing){
 function consent(action){
   if(approved)return action();
   if(!service.token){checkService().then(()=>consent(action)).catch(()=>notice('请检查与课堂的连接。'));return}
+  if(!prefs.model){
+    if(service.teacher==='loading'){
+      api('models',{}).then(menu=>{Object.assign(service,menu);selectDefault(menu);if(prefs.model)consent(action);else preferences()}).catch(e=>notice(e.message));
+    }else preferences();
+    return;
+  }
   const m=material(selection);
-  show('开始本次练习','<p class="explain">语音传到运行课堂的 Mac 转写。对话文字和必要历史'+(service.compatible?'':'经 DSH 和 Magpie 网关')+'发送给 '+escaped(modelLabel())+'。'+(location.protocol==='http:'&&!window.isSecureContext?'当前为明文 HTTP，请只在可信网络中使用。':'')+'练习结束后清空临时录音。</p>'+
+  show('开始本次练习','<p class="explain">语音传到运行课堂的 Mac 转写。对话文字和必要历史'+(service.compatible?'':service.backend==='magpie'?'经 DSH 和 Magpie 网关':'经 DSH ACP ')+'发送给 '+escaped(modelLabel())+'。'+(location.protocol==='http:'&&!window.isSecureContext?'当前为明文 HTTP，请只在可信网络中使用。':'')+'练习结束后清空临时录音。</p>'+
     (m?'<div class="tip"><strong>'+escaped(m.lib.name+' / '+m.part.name)+'</strong><p>允许后只会发送下列范围内的相关片段及资料名，每轮最多 3400 个字符。</p><details><summary>查看可用片段</summary><div class="scope">'+escaped(passages(selection).map(r=>r.text).join('\n'))+'</div></details><label class="check"><input type="checkbox" id="share">允许本次练习使用这些资料</label></div>':'')+
     (service.phones?'<label class="check"><input type="checkbox" id="sharePhones">本次附上录音识别的音素，帮助老师辨别近音词（实验性，限 15 秒内）</label>':'')+
     '<label class="check"><input type="checkbox" id="keep"  '+(prefs.save?'checked':'')+'>在课堂 Mac 保存文字记录和收藏，所有访问者可读写</label>'+
@@ -460,7 +464,7 @@ function preferences(){
   const select=(id,label,values)=>'<label class="field">'+label+'<select id="pref-'+id+'">'+values.map(([key,text])=>'<option value="'+escaped(key)+'" '+(String(prefs[id])===String(key)?'selected':'')+'>'+escaped(text)+'</option>').join('')+'</select></label>';
   const toggle=(id,title,help,on)=>'<label class="switchRow"><span>'+title+'<small>'+help+'</small></span><input type="checkbox" role="switch" id="'+id+'" '+(on?'checked':'')+'></label>';
   show('设置','<div class="paneScroll"><section class="block"><div class="blockTitle">对话模型<button id="refreshModels">'+icon('back')+'刷新列表</button></div>'+
-    '<div class="modelRow"><label class="field"><span id="providerTitle">Magpie 模型</span><select id="pref-model"></select></label><label class="field">思考强度<select id="pref-effort"></select></label></div>'+
+    '<div class="modelRow"><label class="field"><span id="providerTitle">供应商与模型</span><select id="pref-model"></select></label><label class="field">思考强度<select id="pref-effort"></select></label></div>'+
     '<div id="modelHint" role="status" class="quiet"></div></section>'+
     '<section class="block"><div class="blockTitle">教学与语音</div><div class="twoFields">'+
     select('level','口语难度',[[0,'入门 · 简单短句'],[1,'自适应'],[2,'进阶 · 专业表达']])+

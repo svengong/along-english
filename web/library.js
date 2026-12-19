@@ -5,16 +5,15 @@ function read(key,fallback){
 function write(key,data){
   try{localStorage.setItem(key,JSON.stringify(data));return true}catch{return false}
 }
-const defaultModel='deepseek/deepseek-flash';
 const prefs={mode:1,level:1,speed:1,zh:true,delay:900,save:false,auto:true,headphones:false,voice:'',
-  model:defaultModel,effort:'high'};
+  model:'',effort:''};
 // Keep the exact model ID when migrating the former ACP provider/model pair.
 function normalizeModel(){
   if(!prefs.model?.startsWith('['))return;
   try{
     const [provider,id]=JSON.parse(prefs.model);
-    if(provider==='deepseek-official')prefs.model='deepseek/'+id;
-    if(provider==='magpie'||provider==='magpie-anthropic')prefs.model=id;
+    if(service.backend==='dsh')prefs.model='acp:'+prefs.model;
+    else if(provider==='magpie'||provider==='magpie-anthropic')prefs.model=id;
   }catch{}
 }
 const archive=[];

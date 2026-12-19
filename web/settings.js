@@ -90,7 +90,7 @@ function editor(id=0){
   let stage=old?'edit':'paste',original='',prepared='',parsed=null,project=null,report=null;
   const useCode=$('useCode'),scope=$('codeScope');
   const provider=service.compatible?'兼容接口':'DSH ACP';
-  const model=prefs.model,effort=prefs.effort;
+  let model=prefs.model,effort=prefs.effort;
   const locator=()=>stage==='paste'&&!box.value.trim().includes('\n')&&/^(https?:\/\/|\/|~\/)/i.test(box.value.trim());
   function inspect(){
     const text=box.value.trim(),edit=stage==='edit',fetchSource=locator();
@@ -112,10 +112,11 @@ function editor(id=0){
     $('prevSource').hidden=stage==='paste'||!original;
     $('prevSource').textContent=edit&&prepared?'返回资料预览':'返回原文';
     generate.hidden=edit;save.hidden=!edit&&(!template||!!preview);
-    generate.disabled=!text||text.length>(fetchSource?4096:24000);
+    generate.disabled=!text||(!fetchSource&&!model)||text.length>(fetchSource?4096:24000);
     generate.textContent=fetchSource?'读取并预览':analyze?'确认分析源码':stage==='preview'?'确认并生成':'生成场景';
     $('privacy').textContent=edit?'保存后会同步到共享课堂。'+(old&&selection.source===id?'修改当前场景会重置本次练习。':'每个场景有独立的知识库和话题。'):
       fetchSource?'先在课堂 Mac 预览，不发送给模型。工程路径仅限本机读取，预览后可选择分析代码。':
+      !model?'等待模型列表。若加载失败，请在设置中选择模型，或直接编辑模板。':
       analyze?'将通过 '+provider+' 向 '+modelLabel(model)+' 发送上方文字、文件索引和源码。小项目可能发送全部列出的文件，大项目按需检索。云端模型会收到这些内容，敏感信息过滤可能有遗漏。取消勾选可仅发送上方文字。':
       '点击生成会通过 '+provider+' 将上方内容发给 '+modelLabel(model)+'。请移除敏感信息。只有确认保存的场景会同步到课堂。';
     result.textContent=fetchSource?'支持 Mac 绝对路径、~/ 开头的路径或单个公开网页链接。':
@@ -131,6 +132,14 @@ function editor(id=0){
   function change(next,text){stage=next;box.value=text;box.scrollTop=0;inspect();box.focus()}
   useCode.onchange=inspect;
   box.value=old?.text||'';box.oninput=inspect;inspect();
+  if(!model&&!old){
+    api('models',{}).then(menu=>{
+      if(!box.isConnected)return;
+      Object.assign(service,menu);selectDefault(menu);
+      model=prefs.model;effort=prefs.effort;
+      if(!box.readOnly)inspect();
+    }).catch(e=>{if(box.isConnected&&!box.readOnly)result.textContent=e.message});
+  }
   $('fill').onclick=()=>change('paste','我们正在为一个咖啡连锁品牌开发点单系统。客户临时提出会员折扣需求，计划周五上线，团队还需要两天测试。想练习英文需求沟通和排期协商。');
   $('manual').onclick=()=>{
     original=box.value;

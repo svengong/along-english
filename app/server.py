@@ -24,7 +24,7 @@ from .scenes import prepare, SceneError, scene_prompt
 from .project import confirmed_project
 from .phones import Phones
 from .https import ClassroomTLS, PUBLIC, provision
-from .magpie import GatewayError
+from .providers import GatewayError, backend
 from .compatible import CompatibleTeacher
 
 BASE=Path(__file__).resolve().parents[1]
@@ -41,7 +41,8 @@ FILES={'/':WEB/'index.html','/template.md':BASE/'知识库/我的知识库模板
 FILES.update({'/'+f.name:f for f in WEB.iterdir() if f.suffix in {'.js','.css','.svg'}})
 MIME={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript; charset=utf-8',
       '.md':'text/markdown; charset=utf-8','.svg':'image/svg+xml'}
-teacher=CompatibleTeacher() if os.getenv('ALONG_LLM_URL') else Teacher()
+BACKEND=backend()
+teacher=CompatibleTeacher() if BACKEND=='compatible' else Teacher(BACKEND)
 COMPAT=isinstance(teacher,CompatibleTeacher)
 jobs={}
 state={'asr':'loading','teacher':'loading'}
@@ -140,7 +141,7 @@ async def analyze(data):
     scene_prompt(data)
     async with project_lock:
         project = await confirmed_project(data['project'])
-        analyst = CompatibleTeacher() if COMPAT else Teacher()
+        analyst = CompatibleTeacher() if COMPAT else Teacher(BACKEND)
         try:
             return await analyst.run(data,scene=True,project=project)
         finally:
@@ -232,7 +233,7 @@ async def get(request):
         if tls:
             url=secure_url if local else tls.url(request.host.split(':')[0])
             https=dict(url=url,name=tls.name,fingerprint=tls.fingerprint)
-        return web.json_response(dict(state,application='Along',phones=phones.enabled,token=TOKEN,phone=link,https=https,compatible=COMPAT,**menu))
+        return web.json_response(dict(state,application='Along',phones=phones.enabled,token=TOKEN,phone=link,https=https,compatible=COMPAT,backend=BACKEND,**menu))
     if tls and key=='/'+PUBLIC:
         return web.Response(body=tls.root,content_type='application/x-x509-ca-cert',
                             headers={'Content-Disposition':f'inline; filename="{PUBLIC}"'})
@@ -282,9 +283,15 @@ async def post(request):
         except OSError:
             return error('开放词典暂时连不上，请稍后重试。',502)
     if path=='/api/models':
-        catalog=await asyncio.to_thread(teacher.read_catalog)
-        teacher.catalog=catalog
-        return web.json_response(dict(catalog.menu(),compatible=COMPAT))
+        if COMPAT:
+            teacher.catalog=teacher.read_catalog()
+        else:
+            await teacher.models(refresh=data.get('refresh') is True)
+        return web.json_response(dict(teacher.catalog.menu(),compatible=COMPAT,backend=BACKEND))
+    if path=='/api/efforts' and BACKEND=='dsh':
+        if not isinstance(data.get('model'),str):
+            raise ValueError('model')
+        return web.json_response(await teacher.levels(data['model']))
     if path in ('/api/scene/source','/api/scene'):
         local=(request.remote in ('127.0.0.1','::1') and request.host.split(':')[0] in ('127.0.0.1','localhost')
                and request.headers.get('Origin')==request.scheme+'://'+request.host)

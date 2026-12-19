@@ -13,7 +13,7 @@ Practice spoken English on an Apple Silicon Mac. Speak in English or Chinese, he
 支持 **Apple Silicon Mac（arm64）**，需要网络、系统英语音色 Samantha 和约 5 GB 可用空间。在终端运行一条命令即可安装。默认目录为 `~/Applications/Along`，不会覆盖已有目录。可先[查看安装脚本](install.sh)。
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/svengong/along-english/v0.6.0/install.sh | /bin/zsh -f
+curl -fsSL https://raw.githubusercontent.com/svengong/along-english/v0.6.1/install.sh | /bin/zsh -f
 ```
 
 脚本会下载源码，优先复用已有的 [uv](https://docs.astral.sh/uv/)，缺少时在项目内安装。它会准备独立的 Python 3.12 环境，按 `uv.lock` 安装依赖，下载并校验约 939 MB 的 SenseVoiceSmall 和 FSMN-VAD、约 318 MB 的可选音素模型，最后用合成英文测试语音识别。无需预装 Git 或 Homebrew。**对话大模型需自行提供**。
@@ -33,7 +33,22 @@ cd along-english
 
 ## 环境配置与启动
 
-**通用方式**　准备支持 Chat Completions 的模型服务。把下面的地址和模型 ID 换成你的配置。接口需要密钥时用环境变量 `ALONG_LLM_KEY` 提供。模型需能按要求返回 JSON 和 Markdown。此方式不需要 DSH、Magpie 或额外预设。
+新安装可任选一种接入方式。**所有方式均无需安装 Magpie 或私有预设。**
+
+### DSH ACP（默认）
+
+安装 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)，确保终端可以运行 `dsh`，并在 `acp` 配置中准备至少一个可用的模型及凭据。
+
+```sh
+cd "$HOME/Applications/Along"
+ALONG_HOST=127.0.0.1 ./along start
+```
+
+打开「设置」即可选择 ACP 提供的模型与思考强度。首次使用沿用 ACP 默认模型。供应商与密钥在 Mac 上由 DSH 管理，网页只读取模型选项。[查看自托管供应商配置示例](docs/guide.md#模型接入)。
+
+### 直接连接兼容接口
+
+准备支持 Chat Completions 的模型服务。把下面的地址和模型 ID 换成你的配置。接口需要密钥时用环境变量 `ALONG_LLM_KEY` 提供。模型需能按要求返回 JSON 和 Markdown。此方式不需要 DSH、Magpie 或额外预设。
 
 ```sh
 cd "$HOME/Applications/Along"
@@ -42,13 +57,14 @@ export ALONG_MODEL='your-model-id'
 ALONG_HOST=127.0.0.1 ./along start
 ```
 
-**已有 DSH ACP 和 Magpie**　不设置上述兼容接口变量，进入安装目录后运行 `ALONG_HOST=127.0.0.1 ./along start`。此模式依赖已配置的本地网关、DSH 及简明预设，源码不含这些资源。见[模型接入](docs/guide.md#模型接入)。
+**旧版 Magpie 用户**　如要继续按本机网关的实时清单选择模型，在安装目录执行一次 `./along backend magpie` 并重启。用 `./along backend dsh` 可恢复默认方式。
 
 打开[本机课堂](http://127.0.0.1:17681/)，选场景后点「开始语音对话」。也可点键盘输入。按 Control+C 停止服务。对话模型及推理服务由使用者提供，未连接时仍可查词、听示例和执行本地自测。
 
 | 环境变量 | 用途 | 默认值 |
 |---|---|---|
-| `ALONG_LLM_URL`、`ALONG_MODEL` | 兼容接口的基础地址及完整模型 ID | 未设置时使用 DSH ACP |
+| `ALONG_LLM_URL`、`ALONG_MODEL` | 兼容接口的基础地址及完整模型 ID，优先级最高 | 空 |
+| `ALONG_BACKEND` | 本次使用 `dsh` 或 `magpie`，优先于 `./along backend` 保存的选项 | 新安装为 `dsh` |
 | `ALONG_LLM_KEY` | 兼容接口的 Bearer 密钥，仅在 Mac 终端设置 | 空 |
 | `ALONG_HOST`、`ALONG_PORT` | HTTP 监听地址与端口 | `0.0.0.0`、`17681` |
 | `ALONG_HTTPS_PORT` | 手机 HTTPS 端口 | `17682` |

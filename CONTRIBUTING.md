@@ -28,7 +28,7 @@ npm install --no-save --no-package-lock playwright-core
 .venv/bin/python -B checks/browser_tests.py
 ```
 
-可追加测试名，例如 `scenes echo`。测试使用临时数据库、模拟回答和虚拟麦克风。HTTPS 和局域网用例需要网络接口。单独的 `magpie` 用例要求本地网关。可选的 `.venv/bin/python -B -m checks.project_demo` 需要 DSH 和 Magpie 的 Splash 路由，会将脚本生成的快递柜示例发给该路由，以验证多轮检索。运行前先确认路由，模型输出有随机性。
+可追加测试名，例如 `scenes echo`。测试使用临时数据库、模拟回答和虚拟麦克风。HTTPS 和局域网用例需要网络接口。单独的 `magpie` 用例要求本地网关。可选的 `ALONG_BACKEND=magpie .venv/bin/python -B -m checks.project_demo` 需要 DSH 和 Magpie 的 Splash 路由，会将脚本生成的快递柜示例发给该路由，以验证多轮检索。运行前先确认路由，模型输出有随机性。
 
 ## 提交和打包
 

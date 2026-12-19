@@ -5,12 +5,12 @@ import tempfile
 
 from app.magpie import Catalog
 from app.scenes import prepare
-from app.server import COMPAT, analyze
+from app.server import BACKEND, analyze
 
 
 async def main():
-    if COMPAT:
-        raise SystemExit("Run in DSH mode without ALONG_LLM_URL.")
+    if BACKEND!='magpie':
+        raise SystemExit("Run with ALONG_BACKEND=magpie and without ALONG_LLM_URL.")
     model = next(name for name in Catalog.read().entries if name.startswith('splash/'))
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)/'ParcelDesk'
