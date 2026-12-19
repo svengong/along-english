@@ -37,7 +37,7 @@ def main():
         if not shutil.which('dsh'):
             print('提示：未找到 dsh。可安装 DSH ACP，或配置 ALONG_LLM_URL 和 ALONG_MODEL。')
         else:
-            print('✓ 已找到 DSH，使用 '+('Magpie 模型目录' if teacher.backend=='magpie' else 'ACP 供应商配置')+'，未调用推理')
+            print('✓ 已找到 DSH，使用 ACP 供应商配置，未调用推理')
     print('运行 ./along start 启动课堂。')
 
 

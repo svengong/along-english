@@ -1,7 +1,6 @@
 """Project ACP session options into a browser menu without exposing provider configuration."""
 from dataclasses import dataclass, field
 import os
-from pathlib import Path
 
 
 class GatewayError(Exception):
@@ -9,15 +8,7 @@ class GatewayError(Exception):
 
 
 def backend():
-    if os.getenv('ALONG_LLM_URL'):
-        return 'compatible'
-    mode = os.getenv('ALONG_BACKEND')
-    if not mode:
-        file = Path(os.getenv('ALONG_DATA_DIR',Path(__file__).resolve().parents[1]/'.along'))/'backend'
-        mode = file.read_text().strip() if file.is_file() else 'dsh'
-    if mode not in ('dsh','magpie'):
-        raise SystemExit('ALONG_BACKEND 仅支持 dsh 或 magpie。')
-    return mode
+    return 'compatible' if os.getenv('ALONG_LLM_URL') else 'dsh'
 
 
 def options(frame):

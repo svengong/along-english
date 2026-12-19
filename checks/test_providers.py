@@ -1,8 +1,6 @@
-"""Model discovery and routing must work without Magpie, optional presets or live keys."""
+"""Model discovery and routing must work without optional presets or live keys."""
 import json
 import os
-from pathlib import Path
-import tempfile
 import unittest
 from unittest.mock import AsyncMock, patch
 
@@ -21,11 +19,7 @@ def session(selected='route-A',sid='demo'):
 
 class Providers(unittest.IsolatedAsyncioTestCase):
     def test_modes(self):
-        with tempfile.TemporaryDirectory() as folder,patch.dict(os.environ,{'ALONG_DATA_DIR':folder},clear=True):
-            self.assertEqual(backend(),'dsh')
-            (Path(folder)/'backend').write_text('magpie\n')
-            self.assertEqual(backend(),'magpie')
-            os.environ['ALONG_BACKEND']='dsh'
+        with patch.dict(os.environ,{},clear=True):
             self.assertEqual(backend(),'dsh')
             os.environ['ALONG_LLM_URL']='http://localhost/v1'
             self.assertEqual(backend(),'compatible')
@@ -41,23 +35,22 @@ class Providers(unittest.IsolatedAsyncioTestCase):
             AcpCatalog.from_session({})
 
     async def test_discovery_and_lazy_effort(self):
-        t=Teacher('dsh')
+        t=Teacher()
         t.start=AsyncMock()
         t.cwd='/tmp'
         t.call=AsyncMock(side_effect=[({'sessionId':'first'},''),({},''),(session(),''),({},''),
                                       (session(),''),(session('route-B'),''),({},'')])
-        with patch('app.magpie.Catalog.read',side_effect=AssertionError):
-            catalog=await t.models()
-            self.assertEqual(len(catalog.entries),2)
-            self.assertIs(catalog,await t.models())
-            result=await t.levels('acp:route-B')
-            self.assertEqual(result['default'],'high')
-            self.assertEqual(result,await t.levels('acp:route-B'))
+        catalog=await t.models()
+        self.assertEqual(len(catalog.entries),2)
+        self.assertIs(catalog,await t.models())
+        result=await t.levels('acp:route-B')
+        self.assertEqual(result['default'],'high')
+        self.assertEqual(result,await t.levels('acp:route-B'))
         self.assertEqual(t.call.await_count,7)
         self.assertNotIn('session/prompt',[call.args[0] for call in t.call.await_args_list])
 
     async def test_opaque_routing(self):
-        t=Teacher('dsh')
+        t=Teacher()
         t.start=AsyncMock()
         t.cwd='/tmp'
         t.catalog=AcpCatalog.from_session(session())

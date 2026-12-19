@@ -1,6 +1,6 @@
 [project]
 name = "along-english"
-version = "0.6.1"
+version = "0.6.2"
 description = "Personal spoken English classroom for macOS"
 requires-python = ">=3.12,<3.13"
 dependencies = [

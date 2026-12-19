@@ -206,7 +206,7 @@ function consent(action){
     return;
   }
   const m=material(selection);
-  show('开始本次练习','<p class="explain">语音传到运行课堂的 Mac 转写。对话文字和必要历史'+(service.compatible?'':service.backend==='magpie'?'经 DSH 和 Magpie 网关':'经 DSH ACP ')+'发送给 '+escaped(modelLabel())+'。'+(location.protocol==='http:'&&!window.isSecureContext?'当前为明文 HTTP，请只在可信网络中使用。':'')+'练习结束后清空临时录音。</p>'+
+  show('开始本次练习','<p class="explain">语音传到运行课堂的 Mac 转写。对话文字和必要历史'+(service.compatible?'':'经 DSH ACP ')+'发送给 '+escaped(modelLabel())+'。'+(location.protocol==='http:'&&!window.isSecureContext?'当前为明文 HTTP，请只在可信网络中使用。':'')+'练习结束后清空临时录音。</p>'+
     (m?'<div class="tip"><strong>'+escaped(m.lib.name+' / '+m.part.name)+'</strong><p>允许后只会发送下列范围内的相关片段及资料名，每轮最多 3400 个字符。</p><details><summary>查看可用片段</summary><div class="scope">'+escaped(passages(selection).map(r=>r.text).join('\n'))+'</div></details><label class="check"><input type="checkbox" id="share">允许本次练习使用这些资料</label></div>':'')+
     (service.phones?'<label class="check"><input type="checkbox" id="sharePhones">本次附上录音识别的音素，帮助老师辨别近音词（实验性，限 15 秒内）</label>':'')+
     '<label class="check"><input type="checkbox" id="keep"  '+(prefs.save?'checked':'')+'>在课堂 Mac 保存文字记录和收藏，所有访问者可读写</label>'+

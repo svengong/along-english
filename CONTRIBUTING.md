@@ -28,7 +28,13 @@ npm install --no-save --no-package-lock playwright-core
 .venv/bin/python -B checks/browser_tests.py
 ```
 
-可追加测试名，例如 `scenes echo`。测试使用临时数据库、模拟回答和虚拟麦克风。HTTPS 和局域网用例需要网络接口。单独的 `magpie` 用例要求本地网关。可选的 `ALONG_BACKEND=magpie .venv/bin/python -B -m checks.project_demo` 需要 DSH 和 Magpie 的 Splash 路由，会将脚本生成的快递柜示例发给该路由，以验证多轮检索。运行前先确认路由，模型输出有随机性。
+可追加测试名，例如 `scenes echo`。测试使用临时数据库、模拟回答和虚拟麦克风。HTTPS 和局域网用例需要网络接口。
+
+### 可选的实机测试
+
+- `.venv/bin/python -B -m checks.project_demo` 会列出 DSH ACP 声明的模型。确认路由可信后，把完整模型键作为唯一参数再次运行，脚本会把虚构快递柜工程发给对应的模型，以检查多轮阅读和业务规则提取。
+- `.venv/bin/python -B -m checks.phoneme_ab` 使用 Mac Samantha 合成 16 条英文录音，将同一条识别结果分别单独交给老师和附上音素交给老师。另有 6 对人为替换近音词的测试，输出中用 `injected` 标识，请与实际转写分开统计。脚本创建临时 DSH profile，使用本机 `127.0.0.1:8889/v1` 声明的首个模型，要求支持 low 思考强度和无鉴权本地推理。请先确认该地址是本地推理服务。不会访问课堂历史。
+- 比较时以是否恢复原本的提问对象为准，措辞更流畅、笼统追问均不视为纠回漏词。模型输出存在随机性。合成语音不能代表真实学习者，音素序列不用于发音评测。
 
 ## 提交和打包
 

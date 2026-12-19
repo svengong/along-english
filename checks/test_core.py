@@ -1,78 +1,29 @@
 """Offline contract checks for the teacher, privacy gates and response parser."""
 import unittest
-import json
-from app.magpie import Catalog,GatewayError
+from app.providers import AcpCatalog
 from unittest.mock import AsyncMock,patch
 from app.words import lookup
 from app.teacher import Teacher,TeacherError,parse,prompt,english,rpc_error
 
 
 class TeacherRoute(unittest.IsolatedAsyncioTestCase):
-    async def test_selected_model_and_effort(self):
-        teacher=Teacher()
-        teacher.cwd='/tmp'
-        model="other/fast"
-        config=[dict(id='model',currentValue='original',options=[
-            dict(name='Other',options=[dict(value=model,name='Fast')])])]
-        adjusted=[dict(id='reasoning_effort',currentValue='high',options=[dict(value='low',name='Low')])]
-        teacher.call=AsyncMock(side_effect=[({'sessionId':'test','configOptions':config},''),
-                                           ({'configOptions':adjusted},''),({},'')])
-        self.assertEqual(await teacher.session(model,'low'),'test')
-        self.assertEqual([c.args[1]['value'] for c in teacher.call.await_args_list[1:]],['["magpie","other/fast"]','low'])
-
     async def test_no_extra_checks(self):
         teacher=Teacher()
         teacher.cwd='/tmp'
-        config=[dict(id='model',currentValue='["magpie","fast"]'),dict(id='reasoning_effort',currentValue='high')]
+        config=[dict(id='model',currentValue='fast',options=[dict(value='fast',name='Fast')]),
+                dict(id='reasoning_effort',currentValue='high')]
+        teacher.catalog=AcpCatalog.from_session(dict(configOptions=config))
         teacher.call=AsyncMock(return_value=({'sessionId':'test','configOptions':config},''))
-        await teacher.session('fast','high')
+        await teacher.session('acp:fast','high')
         self.assertEqual(teacher.call.await_count,1)
-
 
     async def test_removed_model_does_not_fall_back(self):
         teacher=Teacher()
-        teacher.catalog=Catalog.from_models([{'id':'new/local'}])
+        teacher.catalog=AcpCatalog({},'')
         teacher.start=AsyncMock()
-        with self.assertRaisesRegex(TeacherError,'Magpie'):
+        with self.assertRaisesRegex(TeacherError,'DSH ACP'):
             await teacher.run({'model':'retired/local','text':'Hello'})
         teacher.start.assert_not_called()
-
-
-class MagpieList(unittest.TestCase):
-    def test_menu_and_acp_profile_share_gateway_ids(self):
-        catalog=Catalog.from_models([
-            {'id':'splash/test:Q4','reasoning':False,'reasoning_levels':['high']},
-            {'id':'deepseek/flash','reasoning_levels':['none','low','high']},
-            {'id':'deepseek/flash'},
-            {'id':'workbuddy/flash','supported_reasoning_levels':[{'effort':'max'}]},
-            {'id':'image','modalities':{'input':['image']}}
-        ])
-        menu=catalog.menu()
-        keys=[k for group in menu['models'] for k,name in group['items']]
-        self.assertEqual(keys,['splash/test:Q4','deepseek/flash','workbuddy/flash'])
-        self.assertEqual(menu['efforts']['splash/test:Q4'],[])
-        self.assertEqual(menu['efforts']['workbuddy/flash'],[['max','max']])
-        models=json.loads(catalog.overlay().split('config: ')[1])['providers']['magpie']['models']
-        self.assertEqual([m['id'] for m in models],keys)
-        self.assertEqual(models[1]['reasoningEfforts']['off'],'none')
-        self.assertNotIn('reasoningEfforts',models[0])
-
-    def test_splash_metadata_only_enriches_matching_gateway_entry(self):
-        key='splash/dealignai/Qwen4:Q4'
-        meta={'thinks':True,'efforts':['low','high','xhigh'],'default':'high'}
-        catalog=Catalog.from_models(
-            [{'id':key,'reasoning':False},{'id':'splash/other','reasoning':False}],
-            {key:meta,'splash/hidden':meta})
-        self.assertEqual(list(catalog.entries),[key,'splash/other'])
-        self.assertEqual(catalog.menu()['defaults'],{key:'high'})
-        self.assertEqual([key for key,label in catalog.menu()['efforts'][key]],meta['efforts'])
-        self.assertEqual(catalog.menu()['efforts']['splash/other'],[])
-        self.assertEqual(catalog.entries[key]['reasoningEfforts']['xhigh'],'xhigh')
-        self.assertNotIn('8889',catalog.overlay())
-
-    def test_gateway_empty(self):
-        with self.assertRaises(GatewayError):
-            Catalog.from_models([])
 
 
 class Words(unittest.TestCase):

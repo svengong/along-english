@@ -1,17 +1,26 @@
-"""Opt-in end-to-end ACP test. Only sends generated example source to a local Splash route."""
+"""Opt-in end-to-end ACP test. Only sends generated example source to an explicitly selected ACP model."""
 import asyncio
 from pathlib import Path
+import sys
 import tempfile
 
-from app.magpie import Catalog
 from app.scenes import prepare
-from app.server import BACKEND, analyze
+from app.server import BACKEND, analyze, teacher
 
 
 async def main():
-    if BACKEND!='magpie':
-        raise SystemExit("Run with ALONG_BACKEND=magpie and without ALONG_LLM_URL.")
-    model = next(name for name in Catalog.read().entries if name.startswith('splash/'))
+    if BACKEND!='dsh':
+        raise SystemExit('Run without ALONG_LLM_URL to test native ACP.')
+    try:
+        catalog=await teacher.models()
+        if len(sys.argv)!=2 or sys.argv[1] not in catalog.entries:
+            print('Choose a trusted ACP model and pass its exact key as the only argument:')
+            for key,item in catalog.entries.items():
+                print(item['group'],item['name'],key)
+            return
+        model=sys.argv[1]
+    finally:
+        await teacher.close()
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)/'ParcelDesk'
         root.mkdir()
@@ -24,7 +33,7 @@ async def main():
             (root/f'format_{i}.py').write_text('# legacy label formatter\n'*300)
         preview = await prepare(str(root),True)
         project = dict(path=str(root),digest=preview['project']['digest'],allowCode=True)
-        result = await analyze(dict(consent=True,model=model,effort='low',text=preview['text'],project=project))
+        result = await analyze(dict(consent=True,model=model,text=preview['text'],project=project))
         print(result['review'])
         print(result['markdown'])
         assert 'storage.py' in result['review']['files']

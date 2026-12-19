@@ -7,15 +7,6 @@ function write(key,data){
 }
 const prefs={mode:1,level:1,speed:1,zh:true,delay:900,save:false,auto:true,headphones:false,voice:'',
   model:'',effort:''};
-// Keep the exact model ID when migrating the former ACP provider/model pair.
-function normalizeModel(){
-  if(!prefs.model?.startsWith('['))return;
-  try{
-    const [provider,id]=JSON.parse(prefs.model);
-    if(service.backend==='dsh')prefs.model='acp:'+prefs.model;
-    else if(provider==='magpie'||provider==='magpie-anthropic')prefs.model=id;
-  }catch{}
-}
 const archive=[];
 function storePrefs(){saveShared('prefs',prefs)}
 function stash(){

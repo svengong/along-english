@@ -1,7 +1,7 @@
 function selectDefault(menu){
   if(approved||!menu.defaultModel||(!menu.compatible&&prefs.model))return;
   prefs.model=menu.defaultModel;
-  prefs.effort=menu.backend==='magpie'&&prefs.model==='deepseek/deepseek-flash'?'high':'';
+  prefs.effort='';
 }
 function modelLabel(value=prefs.model){
   for(const group of service.models||[]){
@@ -57,7 +57,7 @@ function modelMenu(){
       if(!model.isConnected)return;
       Object.assign(service,menu);
       selectDefault(menu);
-      $('providerTitle').textContent=menu.compatible?'兼容接口':menu.backend==='magpie'?'Magpie 模型':'DSH 供应商与模型';
+      $('providerTitle').textContent=menu.compatible?'兼容接口':'DSH 供应商与模型';
       levels=menu.efforts;defaults=menu.defaults||{};
       model.replaceChildren();
       for(const group of menu.models){

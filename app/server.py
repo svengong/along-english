@@ -42,7 +42,7 @@ FILES.update({'/'+f.name:f for f in WEB.iterdir() if f.suffix in {'.js','.css','
 MIME={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript; charset=utf-8',
       '.md':'text/markdown; charset=utf-8','.svg':'image/svg+xml'}
 BACKEND=backend()
-teacher=CompatibleTeacher() if BACKEND=='compatible' else Teacher(BACKEND)
+teacher=CompatibleTeacher() if BACKEND=='compatible' else Teacher()
 COMPAT=isinstance(teacher,CompatibleTeacher)
 jobs={}
 state={'asr':'loading','teacher':'loading'}
@@ -141,7 +141,7 @@ async def analyze(data):
     scene_prompt(data)
     async with project_lock:
         project = await confirmed_project(data['project'])
-        analyst = CompatibleTeacher() if COMPAT else Teacher(BACKEND)
+        analyst = CompatibleTeacher() if COMPAT else Teacher()
         try:
             return await analyst.run(data,scene=True,project=project)
         finally:

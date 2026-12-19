@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, patch
 
 from aiohttp.test_utils import TestClient, TestServer
 from app import server
-from app.magpie import Catalog
+from app.providers import AcpCatalog
 from app.project import SceneError, Reader, confirmed_project, snapshot
 from app.scenes import prepare
 from app.teacher import Teacher
@@ -57,7 +57,7 @@ class Projects(unittest.IsolatedAsyncioTestCase):
         self.assertIn('return 53',reader.fetch('{"search":["expires"]}'))
         self.assertNotIn('def expires',reader.fetch('{"read":[{"path":"src/api/core/parcel/service/logic.py","line":2}]}'))
         t=Teacher()
-        t.catalog=Catalog.from_models([{'id':'test'}])
+        t.catalog=AcpCatalog({'test':{'value':'test','name':'Test','group':'Local'}},'test')
         t.start=AsyncMock()
         t.session=AsyncMock(return_value='analysis')
         responses=['{"read":["src/api/core/parcel/service/logic.py"]}','{"done":true}','bad',OUTPUT]

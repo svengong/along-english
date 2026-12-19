@@ -148,7 +148,8 @@ function importLegacy(){
   $('doImport').onclick=()=>{
     if(oldPrefs&&!versions.has('prefs')){
       for(const k of Object.keys(prefs))if(Object.hasOwn(oldPrefs,k))prefs[k]=oldPrefs[k];
-      normalizeModel();storePrefs();
+      if(service.backend==='dsh'&&prefs.model?.startsWith('['))prefs.model='acp:'+prefs.model;
+      storePrefs();
     }
     if(files){
       const empty=!versions.has('context');

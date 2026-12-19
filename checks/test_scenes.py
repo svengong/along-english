@@ -7,7 +7,7 @@ from aiohttp.test_utils import TestClient, TestServer
 from app import server
 from app.scenes import PageText, SceneError, parse_scene, prepare, public_socket, scene_prompt
 from app.teacher import Teacher, prompt
-from app.magpie import Catalog
+from app.providers import AcpCatalog
 
 SAMPLE = '# Delivery\n学员：开发者\n老师：客户\n## Review\n提问：What changed? | 有什么变化？'
 
@@ -47,7 +47,7 @@ class Scenes(unittest.IsolatedAsyncioTestCase):
             parse_scene('# empty')
         self.assertEqual(parse_scene('```markdown\n'+SAMPLE+'\n```')['markdown'],SAMPLE)
         t=Teacher()
-        t.catalog=Catalog.from_models([{'id':'test'}])
+        t.catalog=AcpCatalog({'test':{'value':'test','name':'Test','group':'Local'}},'test')
         t.start=AsyncMock()
         t.session=AsyncMock(return_value='scene-session')
         t.call=AsyncMock(side_effect=[({'stopReason':'end_turn'},'invalid'),

@@ -19,8 +19,6 @@ def run(name):
         url=f'http://127.0.0.1:{port}/'
         host='0.0.0.0' if name in ('shared','lan','https') else '127.0.0.1'
         env=dict(os.environ,ALONG_PORT=str(port),ALONG_TEST_URL=url,ALONG_HOST=host,ALONG_DATA_DIR=directory)
-        if name=='magpie':
-            env['ALONG_BACKEND']='magpie'
         command='start'
         env['ALONG_HTTPS']='0'
         if name=='https':
